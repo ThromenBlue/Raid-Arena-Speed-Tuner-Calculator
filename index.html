@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arena speed tune</title>
+<meta name="claude:search" content="A speed-tune calculator for a turn-based arena team: fill in your turn-meter booster and the champions after it from left to right, and each card shows the minimum speed that turn needs so an enemy booster cannot cut into your turn order. It can compare against an enemy aura-reduction effect, correct for hidden speed decimals from set bonuses, warns about tick lines, and charts how the floors move with booster speed. A separate worked example shows a filled-in team. Dark wine header, white cards, cyan accents, small info dots for details.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121014);--ink:light-dark(#17121a,#f1ecf2);--mut:light-dark(#5d5563,#a99fae);
+--panel:light-dark(#f7f3f6,#1c171f);--line:light-dark(#e4dce3,#2f2833);
+--wine:light-dark(#4a0f22,#2c0914);--wineInk:#f7e9ee;--wineMut:#d9b3c0;
+--acc:light-dark(#0a7f90,#3ccbde);--accBg:light-dark(#e3f6f8,#0f2c31);
+--ok:light-dark(#157a44,#55d28f);--okBg:light-dark(#e6f5ec,#10261a);
+--warn:light-dark(#a35f00,#f2b441);--warnBg:light-dark(#fff3dc,#2c2210);
+--bad:light-dark(#c1121f,#ff6170);--badBg:light-dark(#fde8ea,#33141a);
+--s1:light-dark(#9a8fa0,#776c7c);--s2:light-dark(#b0476a,#e0779a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(32px,5vw,48px)/1.05 Cinzel,Georgia,serif;margin:0 0 12px}
+h2{font:700 clamp(22px,2.6vw,28px)/1.15 Cinzel,Georgia,serif;margin:0 0 8px}
+p{margin:0 0 10px}
+.top{background:var(--wine);color:var(--wineInk)}
+.goal{font-size:clamp(18px,2.2vw,22px);font-weight:500;max-width:60ch;margin:0 0 6px}
+.how{color:var(--wineMut);margin:0}
+.how b{color:var(--wineInk);font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-bottom:16px}
+.bar .grow{margin-left:auto}
+.fl{display:flex;flex-direction:column;gap:4px}
+.lt{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--mut);min-height:24px}
+.lt label{cursor:pointer}
+input,select,button{font:inherit;font-size:16px;color:var(--ink)}
+input[type=number],input[type=text],select{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg)}
+input::placeholder{color:var(--mut);opacity:.7}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 14px;cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
+.chk{display:flex;align-items:center;gap:8px;height:44px;font-size:15px}
+.chk input{width:22px;height:22px;accent-color:var(--acc)}
+button.i{min-height:0;width:22px;height:22px;padding:0;border-radius:50%;border:1px solid currentColor;background:transparent;color:var(--mut);font:600 12px/1 Georgia,serif;font-style:italic;flex:none;position:relative}
+button.i::after{content:"";position:absolute;inset:-11px}
+.top button.i{color:var(--wineMut)}
+#tip{position:absolute;z-index:20;max-width:min(320px,calc(100vw - 24px));background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#tip[hidden]{display:none}
+.turns{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(208px,1fr);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px}
+.turn{scroll-snap-align:start;display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--bg)}
+.turn.bst{border-color:var(--acc);background:var(--accBg)}
+.th{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.th .no{flex-shrink:0}
+.th .no{font:700 18px/1 Cinzel,Georgia,serif;white-space:nowrap}
+.th .role{font-size:13px;color:var(--mut);margin-right:auto}
+.th button{min-height:36px;min-width:36px;padding:0 8px;font-size:15px}
+.sets{border-top:1px dashed var(--line);padding-top:10px;display:flex;flex-direction:column;gap:10px}
+.ts{font-size:13px;color:var(--acc);font-weight:600}
+.res{margin-top:auto;border-top:2px solid var(--line);padding-top:12px}
+.rl{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:4px}
+.big{font-size:34px;font-weight:700;line-height:1.1;margin:2px 0 8px}
+.big small{font-size:15px;font-weight:500;color:var(--mut)}
+.wait{font-size:15px;color:var(--mut);padding:6px 0}
+.need{font-size:15px;border:2px dashed var(--acc);border-radius:10px;padding:10px 12px;margin:6px 0 4px}
+.need b{color:var(--acc)}
+.sure{font-size:13px;line-height:1.4;border-radius:8px;padding:6px 8px;margin:0 0 6px}
+.sure.ok{background:var(--okBg);color:var(--ok)}
+.sure.warn{background:var(--warnBg);color:var(--ink)}
+.sure.bad{background:var(--badBg);color:var(--ink)}
+#order{margin:0 0 14px;font-size:16px;padding:12px 14px}
+#order.warn{background:var(--badBg);border:2px solid var(--bad)}
+.turn.flag{border:2px solid var(--bad)}
+.th .clr{width:auto;padding:0 10px;font-size:13px;margin-left:auto}
+.turn.flagw{border:2px solid var(--warn)}
+.flagbox.w{background:var(--warnBg)}.flagbox.w b:first-child{color:var(--warn)}
+.flagbox{background:var(--badBg);border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.4;margin-bottom:10px}
+.flagbox b:first-child{color:var(--bad)}
+.badge{display:inline-block;font-size:13px;font-weight:700;border-radius:99px;padding:2px 10px;background:var(--warnBg);color:var(--warn);margin:-4px 0 8px}
+.why{font-size:14px;margin:0 0 8px}
+.wl{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line);color:var(--mut)}
+.wl b{flex-shrink:0;white-space:nowrap}.wl span{flex:1}
+.wl.lead{color:var(--ink)}.wl.lead b{color:var(--acc)}
+.wl b.mutd{font-weight:400;color:var(--mut)}
+#order:empty{display:none}
+#order .row{margin-top:8px}
+.bt{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:13px;color:var(--mut);margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
+.bt b{color:var(--ink);font-size:14px}
+.rc{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:14px;padding:6px 8px;border-radius:8px;margin-top:4px;background:var(--panel)}
+.rc .cn{color:var(--mut);flex:1 1 auto}
+.rc .tg{font-weight:700}
+.ok{background:var(--okBg)}.ok .tg{color:var(--ok)}
+.warn{background:var(--warnBg)}.warn .tg{color:var(--warn)}
+.bad{background:var(--badBg)}.bad .tg{color:var(--bad)}
+.add{border:2px dashed var(--line);background:transparent;border-radius:16px;color:var(--mut);font-weight:600;min-height:160px;scroll-snap-align:start}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:14px;color:var(--mut);margin-top:6px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+.chartband{background:var(--panel)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hint{font-size:14px;color:var(--mut)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--bg);font-weight:600}
+input[type=range]{width:100%;height:44px;accent-color:var(--acc)}
+#chart{width:100%;height:340px;display:block}
+@media(max-width:600px){#chart{height:280px}}
+#chart text{font:12px Inter,system-ui,sans-serif;fill:var(--mut)}
+#chartEmpty{border:2px dashed var(--line);border-radius:14px;padding:40px 16px;text-align:center;color:var(--mut)}
+.read{font-size:15px;margin-top:6px}.read b{color:var(--acc)}
+/* example */
+.ex{border:1px solid var(--line);border-radius:18px;padding:clamp(14px,2.5vw,24px)}
+.ex .meta{color:var(--mut);font-size:15px;margin-bottom:14px}
+.exrow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(180px,1fr);gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.exc{scroll-snap-align:start;background:var(--panel);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:4px}
+.exc .no{font:700 15px/1.2 Cinzel,Georgia,serif;color:var(--mut)}
+.exc b{font-size:16px}
+.exc .st{font-size:14px;color:var(--mut);margin-bottom:4px}
+.exc .rc{background:var(--bg)}
+.exc .rc.ok{background:var(--okBg)}.exc .rc.warn{background:var(--warnBg)}.exc .rc.bad{background:var(--badBg)}
+.exnote{font-size:15px;margin:12px 0}
+.exhow{background:var(--panel);border-radius:14px;padding:16px;margin:0 0 16px;max-width:640px}
+.exhow h3{font-size:17px;margin:0 0 6px}
+.calc{display:grid;margin:8px 0 10px;font-size:15px}
+.calc .cl{display:flex;justify-content:space-between;gap:12px;padding:6px 2px;border-bottom:1px solid var(--line)}
+.calc .cl b{white-space:nowrap}
+.calc .sum{border-bottom:2px solid var(--ink);font-weight:600}
+.calc .sum.ok b{color:var(--ok)}.calc .sum.warn b{color:var(--warn)}.calc .sum.bad b{color:var(--bad)}
+.calc .cl:last-child{border-bottom:0}
+details{border-top:1px solid var(--line);padding-top:6px;margin-top:6px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details ul{margin:0 0 12px;padding-left:20px}details li{margin-bottom:6px}
+.formula{background:var(--panel);border-radius:12px;padding:12px 14px;font-size:15px;overflow-x:auto;margin-bottom:12px}
+.formula p{margin:0 0 6px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600}
+.pass{color:var(--ok);font-weight:700}.fail{color:var(--bad);font-weight:700}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1>Arena speed tune</h1>
+  <p class="goal">Find the speed each turn after your booster needs, so an enemy turn-meter booster can't cut into your turn order. <button type="button" class="i" data-t="goal" aria-label="What is a cut?">i</button></p>
+  <p class="how">Fill in <b>the booster</b> and every turn shows the <b>in-battle speed</b> it needs, with the arena aura already added. To get the <b>sheet speed</b> to aim for on a champion's stat page, add that champion's base speed (their sets are optional: without them you get a safe floor, with them the exact one); add their sheet speed to see if they make it. <button type="button" class="i" data-t="min" aria-label="Why only the booster?">i</button></p>
+</div></header>
+
+<main>
+<section class="band" aria-label="Calculator"><div class="wrap">
+  <div class="bar">
+    <div class="fl"><span class="lt"><label for="ip">Enemy Intimidating Presence</label><button type="button" class="i" data-t="ip" aria-label="Info">i</button></span>
+      <select id="ip"><option value="0">None</option><option value="5">−5 aura</option><option value="10">−10 aura</option><option value="15">−15 aura</option><option value="20">−20 aura (6★)</option></select></div>
+    <div class="fl"><span class="lt"><label for="T">Protect turns</label><button type="button" class="i" data-t="T" aria-label="Info">i</button></span><select id="T"></select></div>
+    <div class="fl grow"><span class="lt">&nbsp;</span><div class="row"><button type="button" id="clear">Clear all</button><button type="button" id="undo" hidden>Undo</button></div></div>
+  </div>
+  <div id="order" class="sure" role="status"></div>
+  <div class="turns" id="turns"></div>
+  <div class="legend"><span style="--c:var(--ok)">Safe: 5+ to spare</span><span style="--c:var(--warn)">Tight: under 5</span><span style="--c:var(--bad)">Gets cut</span><button type="button" class="i" data-t="margin" aria-label="Info">i</button></div>
+</div></section>
+
+<section class="band chartband"><div class="wrap">
+  <h2>What if your booster is faster or slower?</h2>
+  <div id="chartWrap">
+    <div class="row" style="justify-content:space-between;margin-bottom:4px">
+      <p class="hint" style="margin:0">Each solid line is the in-battle speed floor (aura added) for your slowest protected champion: one line for protecting to turn 2, to turn 3 and to turn 4. The bold one matches your “Protect turns” choice. Dashed lines are your champions. Drag the slider to move the booster. <button type="button" class="i" data-t="chart" aria-label="How to read the chart">i</button></p>
+      <div class="seg" role="group" aria-label="Case"><button type="button" id="vNo" aria-pressed="true">No IP</button><button type="button" id="vIp" aria-pressed="false">Enemy IP</button></div>
+    </div>
+    <label class="hint" for="slide">Booster sheet speed</label>
+    <input type="range" id="slide" min="240" max="480" step="1">
+    <svg id="chart" role="img" aria-label="Floor speeds against booster sheet speed"></svg>
+    <p class="read" id="read"></p>
+  </div>
+  <div id="chartEmpty" hidden>Enter the booster's sheet and base speed to see the chart.</div>
+</div></section>
+
+<section class="band" aria-labelledby="exH"><div class="wrap">
+  <div class="ex">
+    <h2 id="exH">Worked example</h2>
+    <p class="meta">Arbiter boosts first with a 30% arena aura, her A3 (+30% turn meter) and Journal of Necrotos level 4. Results shown with no IP and against 6★ Intimidating Presence (−20).</p>
+    <div class="exrow" id="exrow"></div>
+    <p class="exnote" id="exnote"></p>
+    <div class="exhow" id="exhow"></div>
+    <button type="button" class="pri" id="loadEx">Load this example into the calculator</button>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <details>
+    <summary>How the maths works</summary>
+    <div class="formula">
+      <p>battle speed = sheet + base × (aura% − enemy reduction%) / 100</p>
+      <p>N = ticks for the booster to fill her meter = ⌈100 / (0.07 × s)⌉</p>
+      <p>b<sub>eff</sub> = b × (1 + r), r = Journal bonus</p>
+      <p>x<sub>t</sub> = s − b<sub>eff</sub> / (0.07·(N+t)) − t·p·base / (N+t)</p>
+      <p style="margin:0">The champion t turns after the booster needs ≥ the largest x from t to the last protected turn.</p>
+    </div>
+    <p class="hint">Adapted from the Reddit “Don't cut me bro” calculator. s = booster battle speed, p = speed buff (0.15 or 0.30), base = that champion’s base speed: the buff adds p × base to their speed after the boost. With no buff this is the same as the original formula. The original treated the buff as multiplying the whole speed; the f 1.3 reference check below still tests that original formula.</p>
+  </details>
+  <details>
+    <summary>Known uncertainties</summary>
+    <ul>
+      <li>Journal bonus assumed multiplicative; levels 3 to 5 (+3% each) not verified.</li>
+      <li>Worst case assumed: the enemy booster ties your booster's battle speed.</li>
+      <li>No skill effects: extra turns, turn-meter fills, Temporal Chains speed reductions, enemy skills.</li>
+      <li>The rsltools.fr site gives much lower floors for later turns (about 260 and 259 vs about 289 and 301 here). A real cut at turn 3 against 6★ Intimidating Presence matched this formula, so treat it as the safer model.</li>
+      <li>Enemy IP also boosts the enemy's own aura (value unknown); only covered through the race ceiling.</li>
+      <li>True speed assumes the stat page rounds to the nearest whole number and that only Speed and Perception set bonuses add fractions. Any other set that adds a % of speed isn't counted.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Formula checks against the reference cases</summary>
+    <div class="scroll"><table class="stack"><thead><tr><th>Case</th><th>Expected</th><th>Computed</th><th>Match</th></tr></thead><tbody id="checks"></tbody></table></div>
+  </details>
+</div></section>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+
+<script>
+{
+const MATE={name:'',sheet:null,base:null,sp:null,pe:null,los:false,oth:0},MAX=3;
+const BLANK={booster:{name:'',sheet:null,base:null,aura:30,b:30,jl:0,f:1,sp:null,pe:null,los:false,oth:0},ip:0,T:3,view:'no',dec:true,
+  team:[{...MATE},{...MATE},{...MATE}]};
+const EX={booster:{...BLANK.booster,name:'Arbiter',sheet:360,base:110,jl:4},ip:20,T:3,view:'no',dec:true,
+  team:[{...MATE,name:'Lord Entertainer Fabian',sheet:308,base:109},{...MATE,name:'Onryo Ieyasu',sheet:291,base:103},{...MATE,name:'Alice the Wanderer',sheet:290,base:99}]};
+const KEY='arenaSpeedTune.v4',OLD='arenaSpeedTune.v3';
+const TIPS={
+ goal:'Your booster moves first and fills your team’s turn meter. If the enemy has a turn-meter booster that ties her speed, it boosts the enemy team at the same moment, and an enemy champion can then take a turn before one of yours. Each card shows the speed that turn needs to stay ahead.',
+ min:'The floors depend only on the booster: her speed, aura, turn-meter boost, Journal and speed buff, plus the enemy’s Intimidating Presence. With no speed buff, your other champions don’t change them; with a buff, a higher base speed lowers a champion’s floor a little, because the buff adds a share of base speed. Otherwise base speed only converts battle speed into the sheet speed you see on the stat page, because the arena aura adds a share of base speed.',
+ ip:'Intimidating Presence lowers your team’s aura by this many points: a 30% arena aura becomes 10% against a 6★ (−20). Pick a level to see that case under the no-IP one.',
+ T:'How many turns after the booster must keep their place. Only those turns get a card; pick fewer and the extra cards disappear (what you typed in them comes back if you pick more again). Later turns set a floor for earlier ones, because earlier champions must stay faster than the ones behind them.',
+ dec:'The stat page rounds speed to a whole number, but Speed sets (12% of base), Perception sets (5%) and Lore of Steel (+15% to set bonuses) add a fraction you can’t see. Tell the page which sets this champion wears and it works out the true speed: shown speed − rounded set bonus + exact set bonus. Flat speed from gear, glyphs, empowerment and guardians is always whole, so the sets are the only hidden part. Optional: leave them on “Not sure” and the page assumes the worst ±0.5, so the floor is always safe but can be 1 point higher than needed. Pick “None” if the champion wears no Speed or Perception sets.',
+ sheet:'The speed on the champion’s stat page with all gear on, before arena aura.',
+ base:'The champion’s base speed (stat page breakdown, or any champion index). Auras and speed sets scale from it.',
+ aura:'Your leader’s arena speed aura in %, e.g. 30. It applies to the whole team. Use 0 if you have none.',
+ b:'Turn meter the booster’s opening skill fills for allies, e.g. 30 for +30%.',
+ jl:'Journal of Necrotos boosts turn-meter fills the wearer gives allies: +15% at level 1, assumed +3% per level after.',
+ f:'Answer yes only if the same skill that fills your team’s turn meter also places an Increase SPD buff on your allies, so they are faster for the next turns. Check the skill text: “Increase SPD by 30%” means +30%. A speed buff from a different champion, a blessing or a later turn does not count here. If the skill only fills turn meter, answer No. With a buff, each ally gains that percentage of their own base speed after the boost, so champions with a higher base speed gain more: their floors drop a little more and they pull further ahead in turn order.',
+ sp:'Number of 2-piece speed sets: each adds 12% of base speed.',
+ pe:'Number of 2-piece Perception sets: each adds 5% of base speed.',
+ oth:'Any other % of base speed from sets, if you have one. Lore of Steel applies to it as well.',
+ los:'Lore of Steel mastery raises set bonuses by 15%, so a speed set gives 13.8% of base.',
+ margin:'Margin = your champion’s true in-battle speed minus the floor. Hidden decimals from sets are already counted, so the margin is exact as long as the sets on each card are right.',
+ aim:'The lowest whole number on the stat page that is safe, with the hidden decimals from this champion’s sets already counted. It is the sheet speed this turn needs for the Intimidating Presence setting you picked at the top. Aim at or above this number on the stat page. The rows below show each case with its margin.',
+ chart:'The toggle switches the chart between no IP and the enemy IP level picked at the top (−20, 6★, if none is picked). It follows the menu when you change it, and you can flip it any time without changing the cards. Each coloured line is the lowest in-battle speed your slowest protected champion can have, for one protection depth: to turn 2, to turn 3 or to turn 4. The champions before them must be faster than them anyway, so this one number covers the whole protected group. Dashed horizontal lines are your champions. Vertical dashes are tick lines: cross one and the booster needs a turn more or less to move, and every floor jumps.'
+};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f1=v=>isFinite(v)?v.toFixed(1):'–';
+const f2=v=>isFinite(v)?v.toFixed(2):'–';
+const sg=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(1);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const num=v=>typeof v==='number'&&isFinite(v);
+const full=c=>num(c.sheet)&&num(c.base);
+let st=clone(BLANK),prev=null;
+
+/* ---------- maths (pure, take a state S) ---------- */
+const relic=l=>l>0?0.15+0.03*(l-1):0;
+const ticks=s=>Math.ceil(100/(0.07*s)-1e-9);
+function xs(s,beff,f,T,N){N=N||ticks(s);const a=[];for(let t=1;t<=T;t++)a.push((0.07*s*(N+t)-beff)/(0.07*(N+t*f)));return a}
+const eff=a=>a.map((_,k)=>Math.max(...a.slice(k)));
+// speed buff as % of base: after the boost a champion fills at 0.07·(x + p·base) per tick.
+// floor for slot t: 0.07·x·N + beff + 0.07·t·(x + p·base) ≥ 0.07·s·(N+t)  →  x ≥ s − beff/(0.07(N+t)) − t·p·base/(N+t)
+function xsP(s,beff,p,T,N,bases){N=N||ticks(s);const a=[];for(let t=1;t<=T;t++){const bs=(bases&&num(bases[t-1]))?bases[t-1]:0;a.push(s-beff/(0.07*(N+t))-t*p*bs/(N+t))}return a}
+// when a champion acts after the boost: ticks still needed (≤0 means they're already at 100%; then higher meter goes first)
+function actKey(x,base,c){const R=100-c.beff,pre=0.07*x*c.N;return pre>=R?-(pre-R)-1e6:(R-pre)/(0.07*(x+c.p*base))}
+// in-battle speed champion A (base bA) needs to act before a champion with in-battle speed xB and base bB
+function beatSpeed(xB,bB,bA,c){if(!c.p)return xB;const R=100-c.beff,tB=(R-0.07*xB*c.N)/(0.07*(xB+c.p*bB));return tB<=0?xB:(R-0.07*tB*c.p*bA)/(0.07*(c.N+tB))}
+const setPart=c=>c.base*((c.sp||0)*12+(c.pe||0)*5+(+c.oth||0))*(c.los?1.15:1)/100;
+// hidden fraction: true sheet = shown sheet + frac(c), frac in [-0.5, 0.5]
+// sets known = both set counts chosen. Unknown sets: assume the hidden fraction is ±0.5, whichever side is safe.
+const known=c=>num(c.sp)&&num(c.pe);
+function frac(S,c,side){if(!num(c.base))return 0;if(!known(c))return side==='hi'?0.5:-0.5;const p=setPart(c);return p-Math.round(p)}
+function trueSheet(S,c,sheet,side){sheet=sheet??c.sheet;return sheet+frac(S,c,side||'lo')}
+function calc(S,red,sheet){
+  const B=S.booster,ae=(B.aura-red)/100,T=S.T;
+  // floors rise with her speed inside a tick band but jump up when she drops a tick, so with her sets unknown use whichever end of her range is worse
+  const sHi=trueSheet(S,B,sheet,'hi')+B.base*ae,sLo=trueSheet(S,B,sheet,'lo')+B.base*ae;
+  const worst=(sv=>{const b=B.b*(1+relic(B.jl));return xsP(sv,b,0,MAX)[T-1]});
+  const slow=!known(B)&&ticks(sLo)!==ticks(sHi)&&worst(sLo)>worst(sHi);
+  const r=calcAt(S,red,slow?sLo:sHi,slow);
+  // the tick line she has to clear for the faster tick count (sheet speed, before hidden decimals)
+  r.NHi=ticks(sHi);r.LsheetHi=100/(0.07*r.NHi)-B.base*ae;
+  return r;
+}
+function calcAt(S,red,s,slow){
+  const B=S.booster,ae=(B.aura-red)/100,beff=B.b*(1+relic(B.jl)),N=ticks(s),T=S.T;
+  const p=(B.f||1)-1,own=xsP(s,beff,0,MAX,N),req=eff(own),L=100/(0.07*N);
+  const at=eff(xsP(L,beff,0,T,N)),below=eff(xsP(L-1e-6,beff,0,T,N+1));
+  // a champion's own floor in slot t (0-based) and their floor for staying ahead of every slot after it, both using their base for the buff
+  const ownFor=(t,base)=>own[t]-(t+1)*p*(base||0)/(N+t+1);
+  const reqFor=(i,base)=>Math.max(...own.slice(i,T).map((_,k)=>ownFor(i+k,base)));
+  return {red,ae,s,slow,beff,N,p,own,req,ownFor,reqFor,L,Lsheet:L-B.base*ae,jump:below.map((v,i)=>v-at[i]),up:N>1?100/(0.07*(N-1)):null};
+}
+function cases(S){const no={lab:'No IP',c:calc(S,0)};return S.ip>0?[{lab:`Enemy IP −${S.ip}`,c:calc(S,S.ip)},no]:[no]}
+function mateRows(S,cs,m,i){
+  return cs.map(({lab,c})=>{const cur=full(m)?trueSheet(S,m)+m.base*c.ae:NaN,req=c.reqFor(i,num(m.base)?m.base:0),mg=cur-req;return {lab,c,cur,req,mg,need:num(m.base)?req-m.base*c.ae:NaN}});
+}
+const cls=mg=>!isFinite(mg)?'':mg<0?'bad':mg<5?'warn':'ok';
+const word=mg=>mg<0?'gets cut':mg<5?'tight':'safe';
+
+/* ---------- input cards (rebuilt only on structure changes) ---------- */
+const dot=(k,txt)=>`<button type="button" class="i" ${k?`data-t="${k}"`:`data-tip="${esc(txt)}"`} aria-label="Info">i</button>`;
+function fld(id,lab,val,tip,kind,ph){
+  let ctl;
+  if(kind==='text')ctl=`<input type="text" id="${id}" value="${esc(val??'')}" placeholder="${ph||''}">`;
+  else if(Array.isArray(kind))ctl=`<select id="${id}">${kind.map(([v,t])=>`<option value="${v}"${String(v)===String(val??'')?' selected':''}>${t}</option>`).join('')}</select>`;
+  else ctl=`<input type="number" id="${id}" step="1" inputmode="decimal" value="${num(val)?val:''}" placeholder="${ph||''}">`;
+  return `<div class="fl"><span class="lt"><label for="${id}">${lab}</label>${tip?dot(tip):''}</span>${ctl}</div>`;
+}
+const CNT=[['','Not sure'],[0,'None'],[1,'1'],[2,'2'],[3,'3']];
+function setsHtml(p,c){
+  return `<div class="sets"><span class="lt" style="color:var(--ink);font-weight:600">Sets (optional) ${dot('dec')}</span>
+  ${fld(p+'sp','Speed sets',c.sp,'sp',CNT)}${fld(p+'pe','Perception sets',c.pe,'pe',CNT)}
+  <label class="chk"><input type="checkbox" id="${p}los"${c.los?' checked':''}> Lore of Steel ${dot('los')}</label>
+  <div class="ts" id="${p}true"></div></div>`;
+}
+function build(){
+  const B=st.booster;
+  let h=`<div class="turn bst"><div class="th"><span class="no">Turn 1</span><span class="role">Booster</span><button type="button" class="clr" data-a="clr" data-i="b" aria-label="Clear the booster card">Clear</button></div>
+    ${fld('bName','Name',B.name,'','text','Booster')}
+    ${fld('bSheet','Sheet speed',B.sheet,'sheet',0,'e.g. 340')}
+    ${fld('bBase','Base speed',B.base,'base',0,'e.g. 105')}
+    ${fld('bAura','Arena aura %',B.aura,'aura')}
+    ${fld('bB','Turn meter boost %',B.b,'b')}
+    ${fld('bJl','Journal of Necrotos',B.jl,'jl',[[0,'None'],[1,'Level 1'],[2,'Level 2'],[3,'Level 3'],[4,'Level 4'],[5,'Level 5']])}
+    ${fld('bF','Does her boost also give allies a speed buff?',B.f,'f',[[1,'No'],[1.15,'Yes, +15% SPD'],[1.3,'Yes, +30% SPD']])}
+    ${setsHtml('b',B)}
+    <div class="res" id="res-b"></div></div>`;
+  st.T=Math.max(1,Math.min(st.T|0||1,MAX));while(st.team.length<st.T)st.team.push(clone(MATE));
+  h+=st.team.slice(0,st.T).map((m,i)=>`<div class="turn"><div class="th"><span class="no">Turn ${i+2}</span><span class="role"></span>
+      <button type="button" class="clr" data-a="clr" data-i="${i}" aria-label="Clear this card">Clear</button>
+      <button type="button" data-a="up" data-i="${i}" aria-label="Move earlier"${i?'':' disabled'}>←</button>
+      <button type="button" data-a="dn" data-i="${i}" aria-label="Move later"${i<st.T-1?'':' disabled'}>→</button>
+      <button type="button" data-a="rm" data-i="${i}" aria-label="Remove"${st.T>1?'':' disabled'}>×</button></div>
+    ${fld('tn'+i,'Name',m.name,'','text','Champion '+(i+2))}
+    ${fld('ts'+i,'Sheet speed',m.sheet,'sheet',0,'e.g. 290')}
+    ${fld('tb'+i,'Base speed',m.base,'base',0,'e.g. 100')}
+    ${setsHtml('t'+i,m)}
+    <div class="res" id="res${i}"></div></div>`).join('');
+  if(st.T<MAX)h+=`<button type="button" class="add" id="add">+ Add turn ${st.T+2}</button>`;
+  $('turns').innerHTML=h;
+  $('T').innerHTML=[1,2,3].map(n=>`<option value="${n}">${n===1?'Turn 2 only':'Turns 2–'+(n+1)}</option>`).join('');$('T').value=st.T;
+  $('ip').value=st.ip;if(num(B.sheet))$('slide').value=B.sheet;
+}
+
+/* ---------- results ---------- */
+function planFor(st,cs){const plan=[];
+    for(let i=st.T-1;i>=0;i--){const m=st.team[i];if(!m||!num(m.base)){plan[i]=null;continue}
+      const floorAim=Math.ceil(mateRows(st,cs,m,i)[0].need-frac(st,m)-1e-9);
+      const nx=i+1<st.T?st.team[i+1]:null,np=plan[i+1];
+      let nxSheet=null,assumed=false;
+      if(nx&&num(nx.base)){if(num(nx.sheet))nxSheet=nx.sheet;else if(np){nxSheet=np.aim;assumed=true}}
+      const ord=nxSheet==null?[]:cs.map(({lab,c})=>{const nxHi=trueSheet(st,nx,nxSheet,'hi')+nx.base*c.ae,beat=beatSpeed(nxHi,nx.base,m.base,c);
+        return {lab,nxHi,gap:(num(m.sheet)?trueSheet(st,m)+m.base*c.ae:NaN)-beat,sheetNeed:beat-m.base*c.ae}});
+      const orderAim=ord.length?Math.max(...ord.map(o=>Math.floor(o.sheetNeed-frac(st,m)+1e-9)+1)):-Infinity;
+      plan[i]={floorAim,orderAim,aim:Math.max(floorAim,orderAim),byOrder:orderAim>floorAim,ord,nxSheet,assumed};
+    }
+  return plan}
+function render(){
+  const B=st.booster,ready=full(B);
+  if(!ready){
+    $('res-b').innerHTML=`<div class="wait">Enter her sheet and base speed.</div>`;
+    st.team.forEach((_,i)=>{const el=$('res'+i);if(el)el.innerHTML=`<div class="wait">Fill in the booster first.</div>`});
+  }else{
+    const cs=cases(st);
+    const keep=Math.ceil(cs[0].c.LsheetHi-frac(st,B)-1e-9);
+    const tickTip=cs.map(({lab,c})=>`${lab}: ${c.N} ticks to move. Tick line ${f2(c.L)} battle (sheet ${f1(c.Lsheet)}), headroom ${sg(c.s-c.L)}. Below it she needs ${c.N+1} ticks and the floors rise by ${c.jump.map(f1).join(' / ')}.${c.up?` At ${f2(c.up)} battle she would need only ${c.N-1}.`:''}`).join(' ');
+    $('res-b').innerHTML=`<div class="rl">In-battle speed (aura added) · ${cs[0].lab} ${dot('','Her sheet speed plus the arena aura bonus (base × aura%). This is also the fastest enemy booster she beats in the speed race; a tie is the worst case and is what this page assumes.')}</div>
+      <div class="big">${f1(cs[0].c.s)}${cs[1]?` <small>/ ${f1(cs[1].c.s)} ${cs[1].lab}</small>`:''}</div>
+      ${cs.map(({lab,c})=>{const h=c.slow?c.s-(c.LsheetHi+B.base*c.ae):c.s-c.L;return `<div class="rc ${c.slow?'bad':cls(h)}"><span class="cn">${lab}</span><span>${c.slow?`${c.NHi} or ${c.N} ticks`:`${c.N} ticks`}</span><span class="tg">${c.slow?`may be ${f1(-h)} under the ${c.NHi}-tick line`:sg(h)}</span></div>`}).join('')}
+      ${known(B)?'':cs.some(x=>x.c.slow)?`<div class="sure bad">Her sets aren't entered, and her true speed may be just under the tick line, so she might need ${cs[0].c.N} ticks. Every floor assumes that worst case, which is much higher. Pick her sets above, or add a point of speed, to find out.</div>`:`<div class="sure warn">Her sets aren't entered, so every floor assumes she may be up to 0.5 faster than shown (the safe side). Pick her sets above to remove this buffer.</div>`}
+      <div class="rl" style="margin-top:8px">${cs[0].c.slow?`Raise her sheet speed to ≥ ${keep} to be sure of ${cs[0].c.NHi} ticks`:`Keep her sheet speed ≥ ${keep} to stay at ${cs[0].c.N} ticks`} ${dot('',tickTip)}</div>`;
+    // targets worked out from the last protected turn backwards; a champion with no sheet speed is assumed to sit at their own target
+    var plan=planFor(st,cs);
+    st.team.forEach((m,i)=>{
+      const el=$('res'+i);if(!el)return;
+      const rows=mateRows(st,cs,m,i);
+      const battle=`<div class="bt"><span>In-battle speed needed (aura added)</span><b>${rows.map(r=>f1(r.req)+(rows[1]?' '+r.lab:'')).join(' · ')}</b>${dot('',`In-battle speed = sheet speed + base × aura% (${rows.map(r=>`${r.lab}: aura ${Math.round(r.c.ae*100)}%`).join(', ')}). It is the same for every champion in this turn, because it comes from the booster. Its own floor is ${f1(rows[0].c.ownFor(i,m.base))}${rows[0].req>rows[0].c.ownFor(i,m.base)+0.05?', raised because this turn must stay faster than the turns behind it':''}.`)}</div>`;
+      if(!num(m.base)){el.innerHTML=`<div class="rl">Sheet speed to aim for</div>
+        <div class="need">Enter this champion's <b>base speed</b> above to get their sheet-speed target.</div>${battle}`;return}
+      const {floorAim,orderAim,aim,byOrder,ord,nxSheet,assumed}=plan[i];
+      const nx=i+1<st.T?st.team[i+1]:null,nxOk=nxSheet!=null,nxName=nx?(nx.name||'Turn '+(i+3)):'';
+      const bLo=cs.map(({c})=>trueSheet(st,B,null,'lo')+B.base*c.ae),mHi=cs.map(({c})=>full(m)?trueSheet(st,m,null,'hi')+m.base*c.ae:-Infinity);
+      const beatsBooster=mHi.some((v,k)=>v>=bLo[k]);
+      const nxAt=assumed?`at their target of ${nxSheet}`:`at ${nxSheet}`;
+      // red: their actual sheet speed puts them behind the next champion. amber: no sheet yet, but the floor alone would.
+      const outOfOrder=num(m.sheet)&&ord.some(o=>!(o.gap>0)),orderWarn=!outOfOrder&&byOrder&&!num(m.sheet);
+      el.parentElement.classList.toggle('flag',outOfOrder);el.parentElement.classList.toggle('flagw',orderWarn);
+      el.innerHTML=`${outOfOrder?`<div class="flagbox"><b>Out of order:</b> ${esc(nxName)} (turn ${i+3}) ${nxAt} is faster in battle, so they would move before this champion. Raise this champion to <b>${aim}+</b>, or swap the two.</div>`
+        :orderWarn?`<div class="flagbox w"><b>Turn order:</b> at ${floorAim} this champion would not get cut, but ${esc(nxName)} (turn ${i+3}) ${nxAt} has a higher in-battle speed${nx.base>m.base?` because their base speed (${nx.base}) gets more from the aura`:''}, so they would move first. Aim for <b>${aim}+</b>${nx.base>m.base?`, or put ${esc(nxName)} earlier in the order`:''}.</div>`:''}
+        <div class="rl">Sheet speed to aim for · ${rows[0].lab} ${dot('aim')}</div>
+        <div class="big">${aim}+ <small>${num(m.sheet)?`has ${m.sheet}`:'on their stat page'}</small></div>
+        ${byOrder?`<span class="badge">Raised +${aim-floorAim} for turn order</span>`:''}
+        <div class="why">
+          <div class="wl${byOrder?'':' lead'}"><span>Not get cut</span><b>${floorAim}+</b></div>
+          ${nxOk?`<div class="wl${byOrder?' lead':''}"><span>Stay ahead of ${esc(nxName)} (turn ${i+3})${assumed?` at their target ${nxSheet}`:''}</span><b>${orderAim}+</b></div>`
+            :i+1<st.T?`<div class="wl"><span>Stay ahead of turn ${i+3}</span><b class="mutd">enter their base speed</b></div>`:''}
+        </div>
+        ${byOrder&&!outOfOrder&&!orderWarn?`<div class="sure warn">Turn order raises the target from ${floorAim} to ${aim}: ${esc(nxName)} ${nxAt} is faster than ${floorAim} in battle, so at ${floorAim} this champion wouldn't get cut but would move after them.</div>`:''}
+        ${assumed?`<div class="hint" style="font-size:13px;margin:0 0 6px">${esc(nxName)} has no sheet speed yet, so this assumes they sit at their own target (${nxSheet}). If they end up faster, this target goes up.</div>`:''}
+        ${known(m)?`<div class="sure ok">Exact: counts their sets.</div>`:`<div class="sure warn">Safe target: sets not entered, so this includes up to 1 point of buffer for hidden decimals. Pick their sets below to get the exact number.</div>`}
+        ${rows.map(r=>`<div class="rc ${cls(r.mg)}"><span class="cn">${r.lab} · not cut</span><span>true sheet ≥ ${f1(r.need)}</span>${isFinite(r.mg)?`<span class="tg">${sg(r.mg)}</span>`:''}</div>`).join('')}
+        ${full(m)?ord.map(o=>`<div class="rc ${o.gap>0?'ok':'bad'}"><span class="cn">${o.lab} · ahead of ${esc(nxName)}</span><span class="tg">${o.gap>0?sg(o.gap):'no, '+sg(o.gap)}</span></div>`).join(''):''}
+        ${beatsBooster?`<div class="sure bad">This champion may be as fast as or faster than the booster in battle, so they could move before her.</div>`:''}
+        ${num(m.sheet)?'':`<div class="wait">Enter their sheet speed to see if they make it.</div>`}${battle}`;
+    });
+  }
+  // real move order of the protected champions, by in-battle speed (first case shown)
+  let ob='',inOrder=true;
+  const vis=st.team.slice(0,st.T);
+  if(ready&&vis.length>1&&vis.every(full)){
+    const c0=cases(st)[0],sp=vis.map((m,i)=>({m,i,v:trueSheet(st,m)+m.base*c0.c.ae})),sorted=sp.slice().sort((a,b)=>actKey(a.v,a.m.base,c0.c)-actKey(b.v,b.m.base,c0.c));
+    const nm=x=>`${esc(x.m.name||'Turn '+(x.i+2))} ${f1(x.v)}`;
+    inOrder=sorted.every((x,k)=>x.i===k);
+    ob=inOrder?`<b>Turn order checks out</b> (${c0.lab}, in-battle): ${sp.map(nm).join(' → ')}.`
+      :`<b>Out of order.</b> You listed ${sp.map(x=>esc(x.m.name||'Turn '+(x.i+2))).join(' → ')}, but with these speeds (${c0.lab}, in-battle) they would actually move ${sorted.map(nm).join(' → ')}. Either reorder them or raise the speed of the champion who should go earlier; each card shows the target.<div class="row"><button type="button" class="pri" id="sortTeam">Put them in speed order</button></div>`;
+  }
+  else if(ready&&vis.length>1&&vis.every(m=>num(m.base))&&plan.some((p,i)=>i<st.T&&p&&p.byOrder)){
+    inOrder=false;
+    const sb=vis.map((m,i)=>({m,i})).sort((a,b)=>b.m.base-a.m.base),byBase=sb.every((x,k)=>x.i===k);
+    ob=`<b>Turn order raises some targets.</b> A champion with a higher base speed gets more from the aura, so at the same sheet speed they move first. Each card shows the target that keeps your order.${(()=>{if(byBase)return '';
+      const alt=clone(st);alt.team=[...sb.map(x=>x.m),...st.team.slice(st.T)];
+      const sum=pl=>pl.slice(0,st.T).reduce((a,p)=>a+(p?p.aim:0),0),now=sum(plan),then=sum(planFor(alt,cases(alt)));
+      return then<now?` Putting higher base speeds earlier (${sb.map(x=>esc(x.m.name||'Turn '+(x.i+2))+' '+x.m.base).join(' → ')}) lowers the targets: ${then} sheet speed in total instead of ${now}.<div class="row"><button type="button" class="pri" id="sortTeam">Put higher base speed first</button></div>`:''})()}`;
+  }
+  $('order').innerHTML=ob;$('order').className='sure '+(inOrder?'ok':'warn');
+  const tsTxt=c=>!full(c)?'':known(c)?`True sheet speed ${f2(trueSheet(st,c))}`:`True sheet speed ${f1(c.sheet-0.5)} to ${f1(c.sheet+0.5)} until sets are picked`;
+  if($('btrue'))$('btrue').textContent=tsTxt(B);
+  st.team.forEach((m,i)=>{const e=$('t'+i+'true');if(e)e.textContent=tsTxt(m)});
+  $('vIp').textContent=`Enemy IP −${st.ip||20}`;
+  $('vIp').setAttribute('aria-pressed',st.view==='ip');$('vNo').setAttribute('aria-pressed',st.view!=='ip');
+  $('chartWrap').hidden=!ready;$('chartEmpty').hidden=ready;
+  if(ready)draw();
+  try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}
+}
+
+/* ---------- events ---------- */
+const bmap={bSheet:'sheet',bBase:'base',bAura:'aura',bB:'b',bJl:'jl',bF:'f',bsp:'sp',bpe:'pe',both:'oth',blos:'los'};
+const tmap={n:'name',s:'sheet',b:'base',sp:'sp',pe:'pe',oth:'oth',los:'los'};
+const NULLABLE=new Set(['sheet','base','sp','pe']);
+document.addEventListener('input',e=>{
+  const t=e.target,id=t.id;if(!id||t.closest('.ex'))return;
+  let v=t.type==='checkbox'?t.checked:t.type==='text'?t.value:parseFloat(t.value);
+  const blankNum=typeof v==='number'&&!isFinite(v);
+  const put=(o,k)=>{if(blankNum){if(NULLABLE.has(k)&&t.value===''){o[k]=null;return true}return false}o[k]=v;return true};
+  if(id==='bName')st.booster.name=v;
+  else if(bmap[id]){if(!put(st.booster,bmap[id]))return;if(id==='bSheet'&&num(v))$('slide').value=v}
+  else if(id==='ip'){st.ip=v;st.view=v>0?'ip':'no'}
+  else if(id==='T'){st.T=v;build()}
+  else if(id==='dec'){st.dec=v;build()}
+  else if(id==='slide'){st.booster.sheet=v;const b=$('bSheet');if(b)b.value=v}
+  else{let m=id.match(/^t(n|s|b)(\d+)$/),idx,key;
+    if(m){key=tmap[m[1]];idx=+m[2]}else{m=id.match(/^t(\d+)(sp|pe|oth|los)$/);if(!m)return;idx=+m[1];key=tmap[m[2]]}
+    if(!st.team[idx]||!key||!put(st.team[idx],key))return}
+  hideUndo();render();
+});
+$('turns').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.classList.contains('i'))return;
+  if(b.id==='add'){st.T++;build();render();$('tn'+(st.T-1)).focus();return}
+  if(b.dataset.a==='clr'){const next=clone(st);if(b.dataset.i==='b')next.booster=clone(BLANK.booster);else next.team[+b.dataset.i]=clone(MATE);swap(next,'clear card');return}
+  const i=+b.dataset.i,a=b.dataset.a,tm=st.team;if(!a)return;
+  if(a==='rm'){if(st.T<=1)return;tm.splice(i,1);st.T--}
+  else{const j=a==='up'?i-1:i+1;if(j<0||j>=st.T)return;[tm[i],tm[j]]=[tm[j],tm[i]]}
+  build();render();
+});
+function swap(next,label){prev=clone(st);st=clone(next);build();render();$('undo').hidden=false;$('undo').textContent='Undo '+label}
+function hideUndo(){if(prev){prev=null;$('undo').hidden=true}}
+$('clear').addEventListener('click',()=>swap(BLANK,'clear'));
+$('order').addEventListener('click',e=>{
+  if(e.target.id!=='sortTeam')return;
+  const c0=cases(st)[0].c,ae=c0.ae,next=clone(st),allFull=st.team.slice(0,st.T).every(full),spd=m=>allFull?-actKey(trueSheet(st,m)+m.base*ae,m.base,c0):m.base;
+  next.team=[...next.team.slice(0,st.T).sort((a,b)=>spd(b)-spd(a)),...next.team.slice(st.T)];
+  swap(next,'sort');
+});
+$('loadEx').addEventListener('click',()=>{swap(EX,'load');document.querySelector('[aria-label=Calculator]').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})});
+$('undo').addEventListener('click',()=>{if(!prev)return;st=prev;prev=null;$('undo').hidden=true;build();render()});
+$('vIp').addEventListener('click',()=>{st.view='ip';render()});
+$('vNo').addEventListener('click',()=>{st.view='no';render()});
+
+/* ---------- info dots ---------- */
+const tip=$('tip');let tipFor=null;
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button.i');
+  if(!b){if(!tip.contains(e.target)){tip.hidden=true;tipFor=null}return}
+  e.preventDefault();
+  if(tipFor===b&&!tip.hidden){tip.hidden=true;tipFor=null;return}
+  tip.textContent=TIPS[b.dataset.t]||b.dataset.tip||'';tip.hidden=false;tipFor=b;
+  const r=b.getBoundingClientRect(),w=tip.offsetWidth;
+  tip.style.left=Math.max(12,Math.min(r.left+scrollX-w/2+11,document.documentElement.clientWidth-w-12))+'px';
+  tip.style.top=(r.bottom+scrollY+8)+'px';
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){tip.hidden=true;tipFor?.focus();tipFor=null}});
+for(const id of ['turns','exrow'])$(id).addEventListener('scroll',()=>{tip.hidden=true},{passive:true});
+
+/* ---------- chart ---------- */
+const svg=$('chart');
+function draw(){
+  const B=st.booster;if(!full(B))return;
+  const W=svg.clientWidth||600,H=svg.clientHeight||300,red=st.view==='ip'?(st.ip||20):0,ae=(B.aura-red)/100,beff=B.b*(1+relic(B.jl));
+  const pl=58,pr=W<500?78:96,pt=30,pb=52,x0=Math.min(+$('slide').min,B.sheet),x1=Math.max(+$('slide').max,B.sheet);
+  const bases=st.team.slice(0,MAX).map(m=>m&&m.base);const pts=[];for(let sh=x0;sh<=x1+1e-9;sh+=0.5){const s=calc(st,red,sh).s;pts.push({sh,N:ticks(s),v:xsP(s,beff,(B.f||1)-1,MAX,null,bases)})}
+  const mates=st.team.slice(0,st.T).map((m,i)=>({n:m.name||'Turn '+(i+2),v:full(m)?trueSheet(st,m)+m.base*ae:NaN})).filter(m=>isFinite(m.v));
+  const cur=calc(st,red);
+  let lo=Infinity,hi=-Infinity;
+  for(const p of pts)for(const v of p.v){if(v<lo)lo=v;if(v>hi)hi=v}
+  for(const m of mates){lo=Math.min(lo,m.v);hi=Math.max(hi,m.v)}
+  lo=Math.floor((lo-5)/10)*10;hi=Math.ceil((hi+5)/10)*10;
+  const X=v=>pl+(v-x0)/(x1-x0)*(W-pl-pr),Y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
+  // line t = the in-battle floor for the slowest protected champ when protecting through turn t+2
+  const curAll=xsP(cur.s,beff,(B.f||1)-1,MAX,null,bases);
+  const colFor=t=>t===st.T-1?'var(--acc)':['var(--s1)','var(--s2)','var(--s1)'][t];
+  let g='';
+  for(let v=lo;v<=hi;v+=(hi-lo>120?20:10))g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+  const xstep=W<500?40:20;
+  for(let v=Math.ceil(x0/xstep)*xstep;v<=x1;v+=xstep)g+=`<text x="${X(v)}" y="${H-pb+18}" text-anchor="middle">${v}</text>`;
+  // axis titles
+  g+=`<text x="${(pl+W-pr)/2}" y="${H-6}" text-anchor="middle" style="fill:var(--ink);font-weight:600">Booster sheet speed →</text>`;
+  g+=`<text transform="translate(14 ${(pt+H-pb)/2}) rotate(-90)" text-anchor="middle" style="fill:var(--ink);font-weight:600">In-battle speed floor ↑</text>`;
+  // tick lines and zones
+  const bounds=[];for(let n=2;n<12;n++){const sh=100/(0.07*n)-B.base*ae-frac(st,B,'hi');if(sh>x0&&sh<x1)bounds.push(sh)}
+  bounds.sort((a,b)=>a-b);
+  for(const sh of bounds)g+=`<line x1="${X(sh)}" x2="${X(sh)}" y1="${pt}" y2="${H-pb}" stroke="var(--mut)" stroke-dasharray="3 4"/>`;
+  const edges=[x0,...bounds,x1];
+  for(let i=0;i<edges.length-1;i++){const a=X(edges[i]),b=X(edges[i+1]);if(b-a<56)continue;
+    const mid=(edges[i]+edges[i+1])/2,n=ticks(trueSheet(st,B,mid)+B.base*ae);
+    g+=`<text x="${(a+b)/2}" y="${pt-10}" text-anchor="middle">${b-a<150?'':'booster moves in '}${n} ticks</text>`}
+  // teammate labels go on whichever side of the "booster now" line has more room
+  const cxm=X(B.sheet),roomL=cxm-pl-16,roomR=W-pr-(cxm+58),useL=roomL>=roomR,room=Math.max(roomL,roomR),x0l=useL?pl+6:cxm+58;
+  const placed=[];
+  mates.slice().sort((a,b)=>b.v-a.v).forEach(m=>{
+    const y=Y(m.v);let lab=`${m.n} ${f1(m.v)}`;
+    if(lab.length*6.6>room)lab=`${m.n.split(' ')[0]} ${f1(m.v)}`;
+    if(lab.length*6.6>room)lab=f1(m.v);
+    const near=placed.filter(p=>Math.abs(p.y-y)<15).length,ly=near%2?y+15:y-5;
+    placed.push({y:near?y+(near%2?20:-20):y});
+    g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--ink)" stroke-opacity=".55" stroke-dasharray="6 5"/><text x="${x0l}" y="${ly}" style="fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px">${esc(lab)}</text>`});
+  const ends=[];
+  for(let t=0;t<MAX;t++){
+    let d='',pN=null;const sel=t===st.T-1;
+    for(const p of pts){d+=(p.N!==pN?'M':'L')+X(p.sh).toFixed(1)+','+Y(p.v[t]).toFixed(1);pN=p.N}
+    g+=`<path d="${d}" fill="none" stroke="${colFor(t)}" stroke-width="${sel?3.5:2}" stroke-opacity="${sel?1:.75}"/>`;
+    ends.push({t,y:Y(pts[pts.length-1].v[t])});
+  }
+  ends.sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<15)ends[i].y=ends[i-1].y+15;
+  for(const e of ends)g+=`<text x="${W-pr+6}" y="${e.y+4}" style="fill:${colFor(e.t)};font-weight:${e.t===st.T-1?700:500}">${W<500?'':'Protect '}to turn ${e.t+2}</text>`;
+  const cx=X(B.sheet),left=cx>W-pr-90;
+  g+=`<line x1="${cx}" x2="${cx}" y1="${pt}" y2="${H-pb}" stroke="var(--acc)" stroke-width="1.5"/>`;
+  g+=`<text x="${cx+(left?-6:6)}" y="${H-pb-8}" text-anchor="${left?'end':'start'}" style="fill:var(--acc);font-weight:700">Booster now ${B.sheet}</text>`;
+  const vl=curAll.map((v,t)=>({t,v,y:Y(v)})).sort((a,b)=>a.y-b.y);
+  for(let i=1;i<vl.length;i++)if(vl[i].y-vl[i-1].y<15)vl[i].y=vl[i-1].y+15;
+  curAll.forEach((v,t)=>g+=`<circle cx="${cx}" cy="${Y(v)}" r="4.5" fill="${colFor(t)}" stroke="var(--bg)" stroke-width="1.5"/>`);
+  for(const l of vl)g+=`<text x="${cx+(left?-9:9)}" y="${l.y+4}" text-anchor="${left?'end':'start'}" style="fill:${colFor(l.t)};font-weight:700;paint-order:stroke;stroke:var(--panel);stroke-width:4px">${f1(l.v)}</text>`;
+  svg.innerHTML=g;
+  $('read').innerHTML=`Booster sheet <b>${B.sheet}</b> = in-battle ${f1(cur.s)}, moves in ${cur.N} ticks. Your slowest protected champion needs at least this in-battle speed: ${curAll.map((v,i)=>`protecting to turn ${i+2} <b>${f1(v)}</b>`).join(' · ')}. Everyone before them must be faster than them anyway.`;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+/* ---------- worked example (fixed, read-only) ---------- */
+function example(){
+  const S=EX,cs=cases(S),B=S.booster;
+  let h=`<div class="exc"><span class="no">Turn 1 · Booster</span><b>${B.name}</b><span class="st">Sheet ${B.sheet} · base ${B.base}</span>
+    ${cs.map(({lab,c})=>`<div class="rc"><span class="cn">${lab}</span><span>in-battle ${f1(c.s)} · ${c.N} ticks</span></div>`).join('')}</div>`;
+  h+=S.team.map((m,i)=>{const rows=mateRows(S,cs,m,i),aim=Math.ceil(Math.max(...rows.map(r=>r.need))-frac(S,m,'lo')-1e-9);
+    return `<div class="exc"><span class="no">Turn ${i+2}</span><b>${esc(m.name)}</b><span class="st">Sheet ${m.sheet} · base ${m.base} · aim for sheet ${aim}+</span>
+    ${rows.map(r=>`<div class="rc ${cls(r.mg)}"><span class="cn">${r.lab}</span><span>in-battle ${f1(r.cur)} vs ${f1(r.req)} needed</span><span class="tg">${sg(r.mg)} ${r.mg<0?'short':'to spare'}</span></div>`).join('')}</div>`}).join('');
+  $('exrow').innerHTML=h;
+  const last=S.team.length-1,r=mateRows(S,cs,S.team[last],last);
+  $('exnote').textContent=`Every turn here must stay above ${r.map(x=>f1(x.req)+' in-battle speed ('+x.lab+')').join(' and ')}, because the last protected turn sets the floor for the ones before it.`;
+  // worked margin for the tightest champion
+  let w=null;S.team.forEach((m,i)=>mateRows(S,cs,m,i).forEach(x=>{if(!w||x.mg<w.x.mg)w={m,i,x}}));
+  const {m,i,x}=w,fr=frac(S,m,'lo'),aura=m.base*x.c.ae;
+  const line=(a,b,c='')=>`<div class="cl${c}"><span>${a}</span><b>${b}</b></div>`;
+  $('exhow').innerHTML=`<h3>What the margin means</h3>
+    <p>Margin is how far a champion's in-battle speed is above the in-battle speed their turn needs. Above 0 they keep their turn; 5 or more is safe, under 5 is tight, and below 0 an enemy cuts in before them.</p>
+    <p>Here is the sum for the tightest one, ${esc(m.name)} (turn ${i+2}, ${x.lab}):</p>
+    <div class="calc">
+      ${line('Sheet speed on the stat page',m.sheet)}
+      ${line(known(m)?'Hidden decimals from their sets':'Hidden decimals (sets not entered, so assume the worst)',(fr<0?'−':'+')+Math.abs(fr).toFixed(2))}
+      ${line(`Arena aura: base ${m.base} × ${Math.round(x.c.ae*100)}%`,'+'+f1(aura))}
+      ${line('Their in-battle speed',f1(x.cur),' sum')}
+      ${line(`In-battle speed turn ${i+2} needs`,'−'+f1(x.req))}
+      ${line('Margin',`${sg(x.mg)} · ${word(x.mg)}`,' sum '+cls(x.mg))}
+    </div>
+    <p class="hint">The same gap shows up in sheet speed: ${esc(m.name.split(' ')[0])} shows ${m.sheet} and needs a true sheet speed of ${f1(x.need)}.</p>`;
+}
+
+function checks(){
+  const x=(s,b,r,f,t)=>xs(s,b*(1+r),f,t)[t-1];
+  const fl=(sheet,base,aura,b,r)=>{const s=sheet+base*aura/100;return [s,...xs(s,b*(1+r),1,3)]};
+  const ip=fl(360,110,10,30,.24),no=fl(360,110,30,30,.24);
+  const rows=[
+    ['s 280, b 15, f 1.3, t 1',[239.14],[x(280,15,0,1.3,1)],2],
+    ['s 322.4, b 30, t 1',[250.97],[x(322.4,30,0,1,1)],2],
+    ['s 322.4, b 30, Journal 1, t 1',[240.26],[x(322.4,30,.15,1,1)],2],
+    ['Booster 360/110, IP −20: s',[371],[ip[0]],1],
+    ['IP −20 floors t 1…3',[264.7,282.4,295.1],ip.slice(1),1],
+    ['No IP: s',[393],[no[0]],1],
+    ['No IP floors t 1…3',[286.7,304.4,317.1],no.slice(1),1]];
+  $('checks').innerHTML=rows.map(([n,e,c,d])=>{const ok=e.every((v,i)=>c[i].toFixed(d)===v.toFixed(d));
+    return `<tr><td>${n}</td><td>${e.map(v=>v.toFixed(d)).join(', ')}</td><td>${c.map(v=>v.toFixed(d)).join(', ')}</td><td class="${ok?'pass':'fail'}">${ok?'Match':'Off'}</td></tr>`}).join('');
+}
+
+function norm(d){
+  if(!(d&&d.booster&&Array.isArray(d.team)&&d.team.length))return null;
+  d.booster={...BLANK.booster,...d.booster};d.team=d.team.slice(0,MAX).map(m=>({...MATE,...m}));
+  d.ip=d.ip??0;d.T=d.T??d.team.length;d.view=d.view||'no';d.dec=true;return d;
+}
+function start(d){
+  st=norm(d);
+  if(!st){try{st=norm(JSON.parse(localStorage.getItem(KEY)))}catch(e){}}
+  if(!st){try{st=norm(JSON.parse(localStorage.getItem(OLD)));if(st)for(const c of [st.booster,...st.team])if(!c.sp&&!c.pe&&!c.los){c.sp=null;c.pe=null}}catch(e){}}
+  st=st||clone(BLANK);
+  build();render();example();checks();
+  window.claude?.hot?.snapshot?.(()=>st);
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
