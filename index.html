@@ -106,6 +106,8 @@ button.i::after{content:"";position:absolute;inset:-11px}
 .chartband{background:var(--panel)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .hint{font-size:14px;color:var(--mut)}
+.turn.bo2{border-color:var(--acc)}
+.boost2{display:flex;flex-direction:column;gap:10px}
 .foot{border-top:1px solid var(--line);background:var(--panel)}
 .foot .dl{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;background:var(--acc);color:var(--bg);font-weight:600;text-decoration:none;margin-bottom:10px}
 .foot .dl:hover{filter:brightness(1.1)}
@@ -206,8 +208,9 @@ th{color:var(--mut);font-weight:600}
       <p>battle speed = sheet + base × (aura% − enemy reduction%) / 100</p>
       <p>N = ticks for the booster to fill her meter = ⌈100 / (0.07 × s)⌉</p>
       <p>b<sub>eff</sub> = b × (1 + r), r = Journal bonus</p>
-      <p>x<sub>t</sub> = s − b<sub>eff</sub> / (0.07·(N+t)) − t·p·base / (N+t)</p>
-      <p style="margin:0">The champion t turns after the booster needs ≥ the largest x from t to the last protected turn.</p>
+      <p>x<sub>t</sub> = s − (b<sub>eff</sub> + E<sub>t</sub>) / (0.07·(N+t)) − t·p·base / (N+t)</p>
+      <p>E<sub>t</sub> = turn meter from second boosters who move before turn t: each gives b × (1 + their Journal bonus); 0 if none</p>
+      <p style="margin:0">The champion t turns after the booster needs ≥ the largest x from t to the next second booster, or to the last protected turn if there is none.</p>
     </div>
     <p class="hint">Adapted from the Reddit “Don't cut me bro” calculator. s = booster battle speed, p = speed buff (0.15 or 0.30), base = that champion’s base speed: the buff adds p × base to their speed after the boost. With no buff this is the same as the original formula. The original treated the buff as multiplying the whole speed; the f 1.3 reference check below still tests that original formula.</p>
   </details>
@@ -216,7 +219,8 @@ th{color:var(--mut);font-weight:600}
     <ul>
       <li>Journal bonus assumed multiplicative; levels 3 to 5 (+3% each) not verified.</li>
       <li>Worst case assumed: the enemy booster ties your booster's battle speed.</li>
-      <li>No skill effects: extra turns, turn-meter fills, Temporal Chains speed reductions, enemy skills.</li>
+      <li>No skill effects: extra turns, Temporal Chains speed reductions, enemy skills. The only extra turn-meter fills counted are from teammates you mark as a second booster.</li>
+      <li>A second booster’s fill is added to the meter of every protected turn after them, the same way as the first booster’s. This assumes the enemy has only one booster; a second enemy booster isn’t modelled, and a speed buff from your second booster isn’t counted.</li>
       <li>The rsltools.fr site gives much lower floors for later turns (about 260 and 259 vs about 289 and 301 here). A real cut at turn 3 against 6★ Intimidating Presence matched this formula, so treat it as the safer model.</li>
       <li>Enemy IP also boosts the enemy's own aura (value unknown); only covered through the race ceiling.</li>
       <li>True speed assumes the stat page rounds to the nearest whole number and that only Speed and Perception set bonuses add fractions. Any other set that adds a % of speed isn't counted.</li>
@@ -236,7 +240,7 @@ th{color:var(--mut);font-weight:600}
 
 <script>
 {
-const MATE={name:'',sheet:null,base:null,sp:null,pe:null,los:false,oth:0},MAX=3;
+const MATE={name:'',sheet:null,base:null,sp:null,pe:null,los:false,oth:0,bo:false,bb:30,bj:0},MAX=3;
 const BLANK={booster:{name:'',sheet:null,base:null,aura:30,b:30,jl:0,f:1,sp:null,pe:null,los:false,oth:0},ip:0,T:3,view:'no',dec:true,
   team:[{...MATE},{...MATE},{...MATE}]};
 const EX={booster:{...BLANK.booster,name:'Arbiter',sheet:360,base:110,jl:4},ip:20,T:3,view:'no',dec:true,
@@ -253,6 +257,7 @@ const TIPS={
  aura:'Your leader’s arena speed aura in %, e.g. 30. It applies to the whole team. Use 0 if you have none.',
  b:'Turn meter the booster’s opening skill fills for allies, e.g. 30 for +30%.',
  jl:'Journal of Necrotos boosts turn-meter fills the wearer gives allies: +15% at level 1, assumed +3% per level after.',
+ bo2:'Tick this if this champion’s first skill also fills your team’s turn meter, like a second booster. Every protected turn after them gets that extra turn meter, so their floors drop. It only counts if this champion actually moves before them, which the turn-order check makes sure of. Their own floor is unchanged: they still need to beat the enemy booster with only the first booster’s fill. A speed buff from this second booster is not counted.',
  f:'Answer yes only if the same skill that fills your team’s turn meter also places an Increase SPD buff on your allies, so they are faster for the next turns. Check the skill text: “Increase SPD by 30%” means +30%. A speed buff from a different champion, a blessing or a later turn does not count here. If the skill only fills turn meter, answer No. With a buff, each ally gains that percentage of their own base speed after the boost, so champions with a higher base speed gain more: their floors drop a little more and they pull further ahead in turn order.',
  sp:'Number of 2-piece speed sets: each adds 12% of base speed.',
  pe:'Number of 2-piece Perception sets: each adds 5% of base speed.',
@@ -279,11 +284,15 @@ function xs(s,beff,f,T,N){N=N||ticks(s);const a=[];for(let t=1;t<=T;t++)a.push((
 const eff=a=>a.map((_,k)=>Math.max(...a.slice(k)));
 // speed buff as % of base: after the boost a champion fills at 0.07·(x + p·base) per tick.
 // floor for slot t: 0.07·x·N + beff + 0.07·t·(x + p·base) ≥ 0.07·s·(N+t)  →  x ≥ s − beff/(0.07(N+t)) − t·p·base/(N+t)
-function xsP(s,beff,p,T,N,bases){N=N||ticks(s);const a=[];for(let t=1;t<=T;t++){const bs=(bases&&num(bases[t-1]))?bases[t-1]:0;a.push(s-beff/(0.07*(N+t))-t*p*bs/(N+t))}return a}
+// extra: turn meter (%) each slot gets from later boosters (teammates marked as boosters who move before that slot)
+function xsP(s,beff,p,T,N,bases,extra){N=N||ticks(s);const a=[];for(let t=1;t<=T;t++){const bs=(bases&&num(bases[t-1]))?bases[t-1]:0,E=extra?extra[t-1]||0:0;a.push(s-(beff+E)/(0.07*(N+t))-t*p*bs/(N+t))}return a}
+// a second booster: a protected teammate marked as a booster fills the meter of every protected turn after them
+const boostOf=m=>m&&m.bo?(+m.bb||0)*(1+relic(+m.bj||0)):0;
+function extraTM(S){const E=[];let acc=0;for(let i=0;i<MAX;i++){E.push(acc);if(i<S.T)acc+=boostOf(S.team[i])}return E}
 // when a champion acts after the boost: ticks still needed (≤0 means they're already at 100%; then higher meter goes first)
-function actKey(x,base,c){const R=100-c.beff,pre=0.07*x*c.N;return pre>=R?-(pre-R)-1e6:(R-pre)/(0.07*(x+c.p*base))}
-// in-battle speed champion A (base bA) needs to act before a champion with in-battle speed xB and base bB
-function beatSpeed(xB,bB,bA,c){if(!c.p)return xB;const R=100-c.beff,tB=(R-0.07*xB*c.N)/(0.07*(xB+c.p*bB));return tB<=0?xB:(R-0.07*tB*c.p*bA)/(0.07*(c.N+tB))}
+function actKey(x,base,c,E){const R=100-c.beff-(E||0),pre=0.07*x*c.N;return pre>=R?-(pre-R)-1e6:(R-pre)/(0.07*(x+c.p*base))}
+// in-battle speed champion A (base bA) needs to act before a champion with in-battle speed xB and base bB; E = extra meter both have so far
+function beatSpeed(xB,bB,bA,c,E){if(!c.p)return xB;const R=100-c.beff-(E||0),tB=(R-0.07*xB*c.N)/(0.07*(xB+c.p*bB));return tB<=0?xB:(R-0.07*tB*c.p*bA)/(0.07*(c.N+tB))}
 const setPart=c=>c.base*((c.sp||0)*12+(c.pe||0)*5+(+c.oth||0))*(c.los?1.15:1)/100;
 // hidden fraction: true sheet = shown sheet + frac(c), frac in [-0.5, 0.5]
 // sets known = both set counts chosen. Unknown sets: assume the hidden fraction is ±0.5, whichever side is safe.
@@ -306,9 +315,12 @@ function calcAt(S,red,s,slow){
   const p=(B.f||1)-1,own=xsP(s,beff,0,MAX,N),req=eff(own),L=100/(0.07*N);
   const at=eff(xsP(L,beff,0,T,N)),below=eff(xsP(L-1e-6,beff,0,T,N+1));
   // a champion's own floor in slot t (0-based) and their floor for staying ahead of every slot after it, both using their base for the buff
-  const ownFor=(t,base)=>own[t]-(t+1)*p*(base||0)/(N+t+1);
-  const reqFor=(i,base)=>Math.max(...own.slice(i,T).map((_,k)=>ownFor(i+k,base)));
-  return {red,ae,s,slow,beff,N,p,own,req,ownFor,reqFor,L,Lsheet:L-B.base*ae,jump:below.map((v,i)=>v-at[i]),up:N>1?100/(0.07*(N-1)):null};
+  const E=extraTM(S);
+  const ownFor=(t,base)=>own[t]-(t+1)*p*(base||0)/(N+t+1)-E[t]/(0.07*(N+t+1));
+  // a champion must also be fast enough for each later slot up to the next booster (they move before it); past a booster, the boost carries the later turns
+  const segEnd=i=>{for(let k=i;k<T;k++)if(S.team[k]&&S.team[k].bo)return k;return T-1};
+  const reqFor=(i,base)=>{const k=Math.max(i,segEnd(i));let v=-Infinity;for(let t=i;t<=k;t++)v=Math.max(v,ownFor(t,base));return v};
+  return {red,ae,s,slow,beff,N,p,own,req,E,ownFor,reqFor,L,Lsheet:L-B.base*ae,jump:below.map((v,i)=>v-at[i]),up:N>1?100/(0.07*(N-1)):null};
 }
 function cases(S){const no={lab:'No IP',c:calc(S,0)};return S.ip>0?[{lab:`Enemy IP −${S.ip}`,c:calc(S,S.ip)},no]:[no]}
 function mateRows(S,cs,m,i){
@@ -346,7 +358,7 @@ function build(){
     ${setsHtml('b',B)}
     <div class="res" id="res-b"></div></div>`;
   st.T=Math.max(1,Math.min(st.T|0||1,MAX));while(st.team.length<st.T)st.team.push(clone(MATE));
-  h+=st.team.slice(0,st.T).map((m,i)=>`<div class="turn"><div class="th"><span class="no">Turn ${i+2}</span><span class="role"></span>
+  h+=st.team.slice(0,st.T).map((m,i)=>`<div class="turn${m.bo?' bo2':''}"><div class="th"><span class="no">Turn ${i+2}</span><span class="role">${m.bo?'Booster':''}</span>
       <button type="button" class="clr" data-a="clr" data-i="${i}" aria-label="Clear this card">Clear</button>
       <button type="button" data-a="up" data-i="${i}" aria-label="Move earlier"${i?'':' disabled'}>←</button>
       <button type="button" data-a="dn" data-i="${i}" aria-label="Move later"${i<st.T-1?'':' disabled'}>→</button>
@@ -354,6 +366,11 @@ function build(){
     ${fld('tn'+i,'Name',m.name,'','text','Champion '+(i+2))}
     ${fld('ts'+i,'Sheet speed',m.sheet,'sheet',0,'e.g. 290')}
     ${fld('tb'+i,'Base speed',m.base,'base',0,'e.g. 100')}
+    <div class="boost2">
+      <label class="chk"><input type="checkbox" id="t${i}bo"${m.bo?' checked':''}> Also a turn meter booster ${dot('bo2')}</label>
+      ${m.bo?`${fld('t'+i+'bb','Turn meter boost %',m.bb??30,'b')}
+      ${fld('t'+i+'bj','Journal of Necrotos',m.bj??0,'jl',[[0,'None'],[1,'Level 1'],[2,'Level 2'],[3,'Level 3'],[4,'Level 4'],[5,'Level 5']])}`:''}
+    </div>
     ${setsHtml('t'+i,m)}
     <div class="res" id="res${i}"></div></div>`).join('');
   if(st.T<MAX)h+=`<button type="button" class="add" id="add">+ Add turn ${st.T+2}</button>`;
@@ -369,7 +386,7 @@ function planFor(st,cs){const plan=[];
       const nx=i+1<st.T?st.team[i+1]:null,np=plan[i+1];
       let nxSheet=null,assumed=false;
       if(nx&&num(nx.base)){if(num(nx.sheet))nxSheet=nx.sheet;else if(np){nxSheet=np.aim;assumed=true}}
-      const ord=nxSheet==null?[]:cs.map(({lab,c})=>{const nxHi=trueSheet(st,nx,nxSheet,'hi')+nx.base*c.ae,beat=beatSpeed(nxHi,nx.base,m.base,c);
+      const ord=nxSheet==null?[]:cs.map(({lab,c})=>{const nxHi=trueSheet(st,nx,nxSheet,'hi')+nx.base*c.ae,beat=beatSpeed(nxHi,nx.base,m.base,c,c.E[i]);
         return {lab,nxHi,gap:(num(m.sheet)?trueSheet(st,m)+m.base*c.ae:NaN)-beat,sheetNeed:beat-m.base*c.ae}});
       const orderAim=ord.length?Math.max(...ord.map(o=>Math.floor(o.sheetNeed-frac(st,m)+1e-9)+1)):-Infinity;
       plan[i]={floorAim,orderAim,aim:Math.max(floorAim,orderAim),byOrder:orderAim>floorAim,ord,nxSheet,assumed};
@@ -417,6 +434,9 @@ function render(){
         </div>
         ${byOrder&&!outOfOrder&&!orderWarn?`<div class="sure warn">Turn order raises the target from ${floorAim} to ${aim}: ${esc(nxName)} ${nxAt} is faster than ${floorAim} in battle, so at ${floorAim} this champion wouldn't get cut but would move after them.</div>`:''}
         ${assumed?`<div class="hint" style="font-size:13px;margin:0 0 6px">${esc(nxName)} has no sheet speed yet, so this assumes they sit at their own target (${nxSheet}). If they end up faster, this target goes up.</div>`:''}
+        ${(()=>{const from=st.team.slice(0,i).map((x,j)=>x.bo?`${esc(x.name||'Turn '+(j+2))} (+${f1(boostOf(x))}%)`:'').filter(Boolean);
+          return from.length?`<div class="sure ok">Also gets turn meter from ${from.join(' and ')} before their turn, which lowers this floor.</div>`:''})()}
+        ${m.bo&&i+1<st.T?`<div class="sure ok">As a booster, gives +${f1(boostOf(m))}% turn meter to the turns after them, so their floors drop. They have to move before those turns for it to count.</div>`:''}
         ${known(m)?`<div class="sure ok">Exact: counts their sets.</div>`:`<div class="sure warn">Safe target: sets not entered, so this includes up to 1 point of buffer for hidden decimals. Pick their sets below to get the exact number.</div>`}
         ${rows.map(r=>`<div class="rc ${cls(r.mg)}"><span class="cn">${r.lab} · not cut</span><span>true sheet ≥ ${f1(r.need)}</span>${isFinite(r.mg)?`<span class="tg">${sg(r.mg)}</span>`:''}</div>`).join('')}
         ${full(m)?ord.map(o=>`<div class="rc ${o.gap>0?'ok':'bad'}"><span class="cn">${o.lab} · ahead of ${esc(nxName)}</span><span class="tg">${o.gap>0?sg(o.gap):'no, '+sg(o.gap)}</span></div>`).join(''):''}
@@ -455,7 +475,7 @@ function render(){
 
 /* ---------- events ---------- */
 const bmap={bSheet:'sheet',bBase:'base',bAura:'aura',bB:'b',bJl:'jl',bF:'f',bsp:'sp',bpe:'pe',both:'oth',blos:'los'};
-const tmap={n:'name',s:'sheet',b:'base',sp:'sp',pe:'pe',oth:'oth',los:'los'};
+const tmap={n:'name',s:'sheet',b:'base',sp:'sp',pe:'pe',oth:'oth',los:'los',bo:'bo',bb:'bb',bj:'bj'};
 const NULLABLE=new Set(['sheet','base','sp','pe']);
 document.addEventListener('input',e=>{
   const t=e.target,id=t.id;if(!id||t.closest('.ex'))return;
@@ -469,8 +489,8 @@ document.addEventListener('input',e=>{
   else if(id==='dec'){st.dec=v;build()}
   else if(id==='slide'){st.booster.sheet=v;const b=$('bSheet');if(b)b.value=v}
   else{let m=id.match(/^t(n|s|b)(\d+)$/),idx,key;
-    if(m){key=tmap[m[1]];idx=+m[2]}else{m=id.match(/^t(\d+)(sp|pe|oth|los)$/);if(!m)return;idx=+m[1];key=tmap[m[2]]}
-    if(!st.team[idx]||!key||!put(st.team[idx],key))return}
+    if(m){key=tmap[m[1]];idx=+m[2]}else{m=id.match(/^t(\d+)(sp|pe|oth|los|bo|bb|bj)$/);if(!m)return;idx=+m[1];key=tmap[m[2]]}
+    if(!st.team[idx]||!key||!put(st.team[idx],key))return;if(key==='bo'){build();$('t'+idx+'bo').focus()}}
   hideUndo();render();
 });
 $('turns').addEventListener('click',e=>{
@@ -528,7 +548,7 @@ function draw(){
   const B=st.booster;if(!full(B))return;
   const W=svg.clientWidth||600,H=svg.clientHeight||300,red=st.view==='ip'?(st.ip||20):0,ae=(B.aura-red)/100,beff=B.b*(1+relic(B.jl));
   const pl=58,pr=W<500?78:96,pt=30,pb=52,x0=Math.min(+$('slide').min,B.sheet),x1=Math.max(+$('slide').max,B.sheet);
-  const bases=st.team.slice(0,MAX).map(m=>m&&m.base);const pts=[];for(let sh=x0;sh<=x1+1e-9;sh+=0.5){const s=calc(st,red,sh).s;pts.push({sh,N:ticks(s),v:xsP(s,beff,(B.f||1)-1,MAX,null,bases)})}
+  const bases=st.team.slice(0,MAX).map(m=>m&&m.base),ext=extraTM(st);const pts=[];for(let sh=x0;sh<=x1+1e-9;sh+=0.5){const s=calc(st,red,sh).s;pts.push({sh,N:ticks(s),v:xsP(s,beff,(B.f||1)-1,MAX,null,bases,ext)})}
   const mates=st.team.slice(0,st.T).map((m,i)=>({n:m.name||'Turn '+(i+2),v:full(m)?trueSheet(st,m)+m.base*ae:NaN})).filter(m=>isFinite(m.v));
   const cur=calc(st,red);
   let lo=Infinity,hi=-Infinity;
@@ -537,7 +557,7 @@ function draw(){
   lo=Math.floor((lo-5)/10)*10;hi=Math.ceil((hi+5)/10)*10;
   const X=v=>pl+(v-x0)/(x1-x0)*(W-pl-pr),Y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
   // line t = the in-battle floor for the slowest protected champ when protecting through turn t+2
-  const curAll=xsP(cur.s,beff,(B.f||1)-1,MAX,null,bases);
+  const curAll=xsP(cur.s,beff,(B.f||1)-1,MAX,null,bases,ext);
   const colFor=t=>t===st.T-1?'var(--acc)':['var(--s1)','var(--s2)','var(--s1)'][t];
   let g='';
   for(let v=lo;v<=hi;v+=(hi-lo>120?20:10))g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
