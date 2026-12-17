@@ -487,7 +487,8 @@ function hideUndo(){if(prev){prev=null;$('undo').hidden=true}}
 $('clear').addEventListener('click',()=>swap(BLANK,'clear'));
 // download: save this page's own file (a clean copy, without the visitor's team); if that can't be fetched, the link opens the file on GitHub
 $('dlLink').addEventListener('click',async e=>{
-  const url=location.href.split(/[?#]/)[0];if(!/^https?:/.test(url))return;
+  // inside the claude.ai viewer, downloads are blocked: let the link open the file on GitHub instead
+  const url=location.href.split(/[?#]/)[0];if(!/^https?:/.test(url)||window.claude)return;
   e.preventDefault();
   try{const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw 0;
     const html=await r.text();if(!/^\s*<!DOCTYPE html>/i.test(html))throw 0;
