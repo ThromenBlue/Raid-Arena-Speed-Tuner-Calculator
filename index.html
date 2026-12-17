@@ -212,7 +212,8 @@ th{color:var(--mut);font-weight:600}
       <p>battle speed = sheet + base × (aura% − enemy reduction%) / 100</p>
       <p>N = ticks for the booster to fill her meter = ⌈100 / (0.07 × s)⌉</p>
       <p>b<sub>eff</sub> = b × (1 + r), r = Journal bonus</p>
-      <p>x<sub>t</sub> = s − (b<sub>eff</sub> + E<sub>t</sub>) / (0.07·(N+t)) − t·p·base / (N+t)</p>
+      <p>x<sub>t</sub> = s − (b<sub>eff</sub> + E<sub>t</sub>) / (0.07·(N+t)) − P<sub>t</sub>·base / (N+t)</p>
+      <p>P<sub>t</sub> = speed buff summed over the t steps before turn t: t·p with one booster; once a second booster with a bigger buff has moved, the bigger one counts from then on (buffs don’t stack)</p>
       <p>E<sub>t</sub> = turn meter from second boosters who move before turn t: each gives b × (1 + their Journal bonus); 0 if none</p>
       <p style="margin:0">The champion t turns after the booster needs ≥ the largest x from t to the next second booster, or to the last protected turn if there is none.</p>
     </div>
@@ -224,7 +225,7 @@ th{color:var(--mut);font-weight:600}
       <li>Journal bonus assumed multiplicative; levels 3 to 5 (+3% each) not verified.</li>
       <li>Worst case assumed: the enemy booster ties your booster's battle speed.</li>
       <li>No skill effects: extra turns, Temporal Chains speed reductions, enemy skills. The only extra turn-meter fills counted are from teammates you mark as a second booster.</li>
-      <li>A second booster’s fill is added to the meter of every protected turn after them, the same way as the first booster’s. This assumes the enemy has only one booster; a second enemy booster isn’t modelled, and a speed buff from your second booster isn’t counted.</li>
+      <li>A second booster’s fill is added to the meter of every protected turn after them, the same way as the first booster’s. This assumes the enemy has only one booster; a second enemy booster isn’t modelled. A speed buff from your second booster counts from their turn on; Increase SPD buffs don’t stack, so if both boosters give one the bigger applies. For turn-order checks the buff is treated as running from the first boost, a small simplification.</li>
       <li>The rsltools.fr site gives much lower floors for later turns (about 260 and 259 vs about 289 and 301 here). A real cut at turn 3 against 6★ Intimidating Presence matched this formula, so treat it as the safer model.</li>
       <li>Enemy IP also boosts the enemy's own aura (value unknown); only covered through the race ceiling.</li>
       <li>True speed assumes the stat page rounds to the nearest whole number and that only Speed and Perception set bonuses add fractions. Any other set that adds a % of speed isn't counted.</li>
@@ -237,7 +238,7 @@ th{color:var(--mut);font-weight:600}
 </div></section>
 </main>
 <footer class="band foot"><div class="wrap">
-  <div class="sponsor"><span class="lt">Sponsored by</span> <a href="https://egna.pro/" target="_blank" rel="sponsored noopener">egna.pro</a></div>
+  <div class="sponsor"><span class="lt">Sponsored by</span> <a href="https://egna.pro/" target="_blank" rel="noopener">egna.pro</a></div>
   <a class="dl" href="https://github.com/ThromenBlue/Raid-Arena-Speed-Tuner-Calculator/blob/main/index.html" target="_blank" rel="noopener" id="dlLink">⬇ Download this calculator</a>
   <p class="hint">One HTML file that works offline: open it in any browser. Free to share under the <a href="https://github.com/ThromenBlue/Raid-Arena-Speed-Tuner-Calculator/blob/main/LICENSE" target="_blank" rel="noopener">MIT license</a> · <a href="https://github.com/ThromenBlue/Raid-Arena-Speed-Tuner-Calculator" target="_blank" rel="noopener">Source on GitHub</a></p>
 </div></footer>
@@ -245,7 +246,7 @@ th{color:var(--mut);font-weight:600}
 
 <script>
 {
-const MATE={name:'',sheet:null,base:null,sp:null,pe:null,los:false,oth:0,bo:false,bb:30,bj:0},MAX=3;
+const MATE={name:'',sheet:null,base:null,sp:null,pe:null,los:false,oth:0,bo:false,bb:30,bj:0,bf:1},MAX=3;
 const BLANK={booster:{name:'',sheet:null,base:null,aura:30,b:30,jl:0,f:1,sp:null,pe:null,los:false,oth:0},ip:0,T:3,view:'no',dec:true,
   team:[{...MATE},{...MATE},{...MATE}]};
 const EX={booster:{...BLANK.booster,name:'Arbiter',sheet:360,base:110,jl:4},ip:20,T:3,view:'no',dec:true,
@@ -262,7 +263,8 @@ const TIPS={
  aura:'Your leader’s arena speed aura in %, e.g. 30. It applies to the whole team. Use 0 if you have none.',
  b:'Turn meter the booster’s opening skill fills for allies, e.g. 30 for +30%.',
  jl:'Journal of Necrotos boosts turn-meter fills the wearer gives allies: +15% at level 1, assumed +3% per level after.',
- bo2:'Tick this if this champion’s first skill also fills your team’s turn meter, like a second booster. Every protected turn after them gets that extra turn meter, so their floors drop. It only counts if this champion actually moves before them, which the turn-order check makes sure of. Their own floor is unchanged: they still need to beat the enemy booster with only the first booster’s fill. A speed buff from this second booster is not counted.',
+ bo2:'Tick this if this champion’s first skill also fills your team’s turn meter, like a second booster. Every protected turn after them gets that extra turn meter, so their floors drop. It only counts if this champion actually moves before them, which the turn-order check makes sure of. Their own floor is unchanged: they still need to beat the enemy booster with only the first booster’s fill. If their boost also places a speed buff, pick it below: it counts from their turn on.',
+ f2:'Answer yes only if this second booster’s boost skill also places an Increase SPD buff on your allies. It starts when they move, so it helps the turns after them. Increase SPD buffs don’t stack: if your first booster also gives one, the bigger buff applies, so a +30% from both is no better than one.',
  f:'Answer yes only if the same skill that fills your team’s turn meter also places an Increase SPD buff on your allies, so they are faster for the next turns. Check the skill text: “Increase SPD by 30%” means +30%. A speed buff from a different champion, a blessing or a later turn does not count here. If the skill only fills turn meter, answer No. With a buff, each ally gains that percentage of their own base speed after the boost, so champions with a higher base speed gain more: their floors drop a little more and they pull further ahead in turn order.',
  sp:'Number of 2-piece speed sets: each adds 12% of base speed.',
  pe:'Number of 2-piece Perception sets: each adds 5% of base speed.',
@@ -290,14 +292,20 @@ const eff=a=>a.map((_,k)=>Math.max(...a.slice(k)));
 // speed buff as % of base: after the boost a champion fills at 0.07·(x + p·base) per tick.
 // floor for slot t: 0.07·x·N + beff + 0.07·t·(x + p·base) ≥ 0.07·s·(N+t)  →  x ≥ s − beff/(0.07(N+t)) − t·p·base/(N+t)
 // extra: turn meter (%) each slot gets from later boosters (teammates marked as boosters who move before that slot)
-function xsP(s,beff,p,T,N,bases,extra){N=N||ticks(s);const a=[];for(let t=1;t<=T;t++){const bs=(bases&&num(bases[t-1]))?bases[t-1]:0,E=extra?extra[t-1]||0:0;a.push(s-(beff+E)/(0.07*(N+t))-t*p*bs/(N+t))}return a}
+// bt (optional): buff-ticks per slot, replacing t·p when a second booster also gives a speed buff
+function xsP(s,beff,p,T,N,bases,extra,bt){N=N||ticks(s);const a=[];for(let t=1;t<=T;t++){const bs=(bases&&num(bases[t-1]))?bases[t-1]:0,E=extra?extra[t-1]||0:0,b=bt?bt[t-1]:t*p;a.push(s-(beff+E)/(0.07*(N+t))-b*bs/(N+t))}return a}
 // a second booster: a protected teammate marked as a booster fills the meter of every protected turn after them
 const boostOf=m=>m&&m.bo?(+m.bb||0)*(1+relic(+m.bj||0)):0;
+const buffOf=m=>m&&m.bo?Math.max(0,(+m.bf||1)-1):0;
 function extraTM(S){const E=[];let acc=0;for(let i=0;i<MAX;i++){E.push(acc);if(i<S.T)acc+=boostOf(S.team[i])}return E}
+// speed buff level during each step after the first boost. Increase SPD buffs don't stack: the bigger one applies.
+// step k (1-based) is the stretch before slot k moves; a teammate booster in slot j+1 (index j) raises the level from step j+2 on.
+function buffLevel(S,k){let p=Math.max(0,(+S.booster.f||1)-1);for(let j=0;j<Math.min(S.T,k-1);j++)p=Math.max(p,buffOf(S.team[j]));return p}
+function buffTicks(S){const a=[];for(let t=1;t<=MAX;t++){let sum=0;for(let k=1;k<=t;k++)sum+=buffLevel(S,k);a.push(sum)}return a}
 // when a champion acts after the boost: ticks still needed (≤0 means they're already at 100%; then higher meter goes first)
-function actKey(x,base,c,E){const R=100-c.beff-(E||0),pre=0.07*x*c.N;return pre>=R?-(pre-R)-1e6:(R-pre)/(0.07*(x+c.p*base))}
+function actKey(x,base,c,E,pp){const p=pp??c.p,R=100-c.beff-(E||0),pre=0.07*x*c.N;return pre>=R?-(pre-R)-1e6:(R-pre)/(0.07*(x+p*base))}
 // in-battle speed champion A (base bA) needs to act before a champion with in-battle speed xB and base bB; E = extra meter both have so far
-function beatSpeed(xB,bB,bA,c,E){if(!c.p)return xB;const R=100-c.beff-(E||0),tB=(R-0.07*xB*c.N)/(0.07*(xB+c.p*bB));return tB<=0?xB:(R-0.07*tB*c.p*bA)/(0.07*(c.N+tB))}
+function beatSpeed(xB,bB,bA,c,E,pp){const p=pp??c.p;if(!p)return xB;const R=100-c.beff-(E||0),tB=(R-0.07*xB*c.N)/(0.07*(xB+p*bB));return tB<=0?xB:(R-0.07*tB*p*bA)/(0.07*(c.N+tB))}
 const setPart=c=>c.base*((c.sp||0)*12+(c.pe||0)*5+(+c.oth||0))*(c.los?1.15:1)/100;
 // hidden fraction: true sheet = shown sheet + frac(c), frac in [-0.5, 0.5]
 // sets known = both set counts chosen. Unknown sets: assume the hidden fraction is ±0.5, whichever side is safe.
@@ -321,7 +329,8 @@ function calcAt(S,red,s,slow){
   const at=eff(xsP(L,beff,0,T,N)),below=eff(xsP(L-1e-6,beff,0,T,N+1));
   // a champion's own floor in slot t (0-based) and their floor for staying ahead of every slot after it, both using their base for the buff
   const E=extraTM(S);
-  const ownFor=(t,base)=>own[t]-(t+1)*p*(base||0)/(N+t+1)-E[t]/(0.07*(N+t+1));
+  const BT=buffTicks(S);
+  const ownFor=(t,base)=>own[t]-BT[t]*(base||0)/(N+t+1)-E[t]/(0.07*(N+t+1));
   // a champion must also be fast enough for each later slot up to the next booster (they move before it); past a booster, the boost carries the later turns
   const segEnd=i=>{for(let k=i;k<T;k++)if(S.team[k]&&S.team[k].bo)return k;return T-1};
   const reqFor=(i,base)=>{const k=Math.max(i,segEnd(i));let v=-Infinity;for(let t=i;t<=k;t++)v=Math.max(v,ownFor(t,base));return v};
@@ -374,7 +383,8 @@ function build(){
     <div class="boost2">
       <label class="chk"><input type="checkbox" id="t${i}bo"${m.bo?' checked':''}> Also a turn meter booster ${dot('bo2')}</label>
       ${m.bo?`${fld('t'+i+'bb','Turn meter boost %',m.bb??30,'b')}
-      ${fld('t'+i+'bj','Journal of Necrotos',m.bj??0,'jl',[[0,'None'],[1,'Level 1'],[2,'Level 2'],[3,'Level 3'],[4,'Level 4'],[5,'Level 5']])}`:''}
+      ${fld('t'+i+'bj','Journal of Necrotos',m.bj??0,'jl',[[0,'None'],[1,'Level 1'],[2,'Level 2'],[3,'Level 3'],[4,'Level 4'],[5,'Level 5']])}
+      ${fld('t'+i+'bf','Does their boost also give allies a speed buff?',m.bf??1,'f2',[[1,'No'],[1.15,'Yes, +15% SPD'],[1.3,'Yes, +30% SPD']])}`:''}
     </div>
     ${setsHtml('t'+i,m)}
     <div class="res" id="res${i}"></div></div>`).join('');
@@ -391,7 +401,7 @@ function planFor(st,cs){const plan=[];
       const nx=i+1<st.T?st.team[i+1]:null,np=plan[i+1];
       let nxSheet=null,assumed=false;
       if(nx&&num(nx.base)){if(num(nx.sheet))nxSheet=nx.sheet;else if(np){nxSheet=np.aim;assumed=true}}
-      const ord=nxSheet==null?[]:cs.map(({lab,c})=>{const nxHi=trueSheet(st,nx,nxSheet,'hi')+nx.base*c.ae,beat=beatSpeed(nxHi,nx.base,m.base,c,c.E[i]);
+      const ord=nxSheet==null?[]:cs.map(({lab,c})=>{const nxHi=trueSheet(st,nx,nxSheet,'hi')+nx.base*c.ae,beat=beatSpeed(nxHi,nx.base,m.base,c,c.E[i],buffLevel(st,i+1));
         return {lab,nxHi,gap:(num(m.sheet)?trueSheet(st,m)+m.base*c.ae:NaN)-beat,sheetNeed:beat-m.base*c.ae}});
       const orderAim=ord.length?Math.max(...ord.map(o=>Math.floor(o.sheetNeed-frac(st,m)+1e-9)+1)):-Infinity;
       plan[i]={floorAim,orderAim,aim:Math.max(floorAim,orderAim),byOrder:orderAim>floorAim,ord,nxSheet,assumed};
@@ -439,7 +449,7 @@ function render(){
         </div>
         ${byOrder&&!outOfOrder&&!orderWarn?`<div class="sure warn">Turn order raises the target from ${floorAim} to ${aim}: ${esc(nxName)} ${nxAt} is faster than ${floorAim} in battle, so at ${floorAim} this champion wouldn't get cut but would move after them.</div>`:''}
         ${assumed?`<div class="hint" style="font-size:13px;margin:0 0 6px">${esc(nxName)} has no sheet speed yet, so this assumes they sit at their own target (${nxSheet}). If they end up faster, this target goes up.</div>`:''}
-        ${(()=>{const from=st.team.slice(0,i).map((x,j)=>x.bo?`${esc(x.name||'Turn '+(j+2))} (+${f1(boostOf(x))}%)`:'').filter(Boolean);
+        ${(()=>{const from=st.team.slice(0,i).map((x,j)=>x.bo?`${esc(x.name||'Turn '+(j+2))} (+${f1(boostOf(x))}%${buffOf(x)?`, plus a +${Math.round(buffOf(x)*100)}% speed buff`:''})`:'').filter(Boolean);
           return from.length?`<div class="sure ok">Also gets turn meter from ${from.join(' and ')} before their turn, which lowers this floor.</div>`:''})()}
         ${m.bo&&i+1<st.T?`<div class="sure ok">As a booster, gives +${f1(boostOf(m))}% turn meter to the turns after them, so their floors drop. They have to move before those turns for it to count.</div>`:''}
         ${known(m)?`<div class="sure ok">Exact: counts their sets.</div>`:`<div class="sure warn">Safe target: sets not entered, so this includes up to 1 point of buffer for hidden decimals. Pick their sets below to get the exact number.</div>`}
@@ -480,7 +490,7 @@ function render(){
 
 /* ---------- events ---------- */
 const bmap={bSheet:'sheet',bBase:'base',bAura:'aura',bB:'b',bJl:'jl',bF:'f',bsp:'sp',bpe:'pe',both:'oth',blos:'los'};
-const tmap={n:'name',s:'sheet',b:'base',sp:'sp',pe:'pe',oth:'oth',los:'los',bo:'bo',bb:'bb',bj:'bj'};
+const tmap={n:'name',s:'sheet',b:'base',sp:'sp',pe:'pe',oth:'oth',los:'los',bo:'bo',bb:'bb',bj:'bj',bf:'bf'};
 const NULLABLE=new Set(['sheet','base','sp','pe']);
 document.addEventListener('input',e=>{
   const t=e.target,id=t.id;if(!id||t.closest('.ex'))return;
@@ -494,7 +504,7 @@ document.addEventListener('input',e=>{
   else if(id==='dec'){st.dec=v;build()}
   else if(id==='slide'){st.booster.sheet=v;const b=$('bSheet');if(b)b.value=v}
   else{let m=id.match(/^t(n|s|b)(\d+)$/),idx,key;
-    if(m){key=tmap[m[1]];idx=+m[2]}else{m=id.match(/^t(\d+)(sp|pe|oth|los|bo|bb|bj)$/);if(!m)return;idx=+m[1];key=tmap[m[2]]}
+    if(m){key=tmap[m[1]];idx=+m[2]}else{m=id.match(/^t(\d+)(sp|pe|oth|los|bo|bb|bj|bf)$/);if(!m)return;idx=+m[1];key=tmap[m[2]]}
     if(!st.team[idx]||!key||!put(st.team[idx],key))return;if(key==='bo'){build();$('t'+idx+'bo').focus()}}
   hideUndo();render();
 });
@@ -553,7 +563,7 @@ function draw(){
   const B=st.booster;if(!full(B))return;
   const W=svg.clientWidth||600,H=svg.clientHeight||300,red=st.view==='ip'?(st.ip||20):0,ae=(B.aura-red)/100,beff=B.b*(1+relic(B.jl));
   const pl=58,pr=W<500?78:96,pt=30,pb=52,x0=Math.min(+$('slide').min,B.sheet),x1=Math.max(+$('slide').max,B.sheet);
-  const bases=st.team.slice(0,MAX).map(m=>m&&m.base),ext=extraTM(st);const pts=[];for(let sh=x0;sh<=x1+1e-9;sh+=0.5){const s=calc(st,red,sh).s;pts.push({sh,N:ticks(s),v:xsP(s,beff,(B.f||1)-1,MAX,null,bases,ext)})}
+  const bases=st.team.slice(0,MAX).map(m=>m&&m.base),ext=extraTM(st),bt=buffTicks(st);const pts=[];for(let sh=x0;sh<=x1+1e-9;sh+=0.5){const s=calc(st,red,sh).s;pts.push({sh,N:ticks(s),v:xsP(s,beff,(B.f||1)-1,MAX,null,bases,ext,bt)})}
   const mates=st.team.slice(0,st.T).map((m,i)=>({n:m.name||'Turn '+(i+2),v:full(m)?trueSheet(st,m)+m.base*ae:NaN})).filter(m=>isFinite(m.v));
   const cur=calc(st,red);
   let lo=Infinity,hi=-Infinity;
@@ -562,7 +572,7 @@ function draw(){
   lo=Math.floor((lo-5)/10)*10;hi=Math.ceil((hi+5)/10)*10;
   const X=v=>pl+(v-x0)/(x1-x0)*(W-pl-pr),Y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
   // line t = the in-battle floor for the slowest protected champ when protecting through turn t+2
-  const curAll=xsP(cur.s,beff,(B.f||1)-1,MAX,null,bases,ext);
+  const curAll=xsP(cur.s,beff,(B.f||1)-1,MAX,null,bases,ext,bt);
   const colFor=t=>t===st.T-1?'var(--acc)':['var(--s1)','var(--s2)','var(--s1)'][t];
   let g='';
   for(let v=lo;v<=hi;v+=(hi-lo>120?20:10))g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
