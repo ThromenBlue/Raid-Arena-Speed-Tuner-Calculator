@@ -30,6 +30,8 @@ p{margin:0 0 10px}
 .top{background:var(--wine);color:var(--wineInk)}
 .goal{font-size:clamp(18px,2.2vw,22px);font-weight:500;max-width:60ch;margin:0 0 6px}
 .how{color:var(--wineMut);margin:0}
+.credit{color:var(--wineMut);font-size:14px;margin:-4px 0 10px}
+.credit a{color:var(--wineInk);text-decoration:underline;text-underline-offset:2px}
 .how b{color:var(--wineInk);font-weight:600}
 .bar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-bottom:16px}
 .bar .grow{margin-left:auto}
@@ -146,6 +148,7 @@ th{color:var(--mut);font-weight:600}
 <body>
 <header class="band top"><div class="wrap">
   <h1>Arena speed tune</h1>
+  <p class="credit">Inspired by the <a href="https://www.reddit.com/r/RaidShadowLegends/comments/hp92ar/comment/19u9t9zenn02s/?context=1" target="_blank" rel="noopener">“Don't cut me bro” post</a> on r/RaidShadowLegends.</p>
   <p class="goal">Find the speed each turn after your booster needs, so an enemy turn-meter booster can't cut into your turn order. <button type="button" class="i" data-t="goal" aria-label="What is a cut?">i</button></p>
   <p class="how">Fill in <b>the booster</b> and every turn shows the <b>in-battle speed</b> it needs, with the arena aura already added. To get the <b>sheet speed</b> to aim for on a champion's stat page, add that champion's base speed (their sets are optional: without them you get a safe floor, with them the exact one); add their sheet speed to see if they make it. <button type="button" class="i" data-t="min" aria-label="Why only the booster?">i</button></p>
 </div></header>
