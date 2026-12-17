@@ -4,20 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arena speed tune</title>
-<meta name="claude:search" content="A speed-tune calculator for a turn-based arena team: fill in your turn-meter booster and the champions after it from left to right, and each card shows the minimum speed that turn needs so an enemy booster cannot cut into your turn order. It can compare against an enemy aura-reduction effect, correct for hidden speed decimals from set bonuses, warns about tick lines, and charts how the floors move with booster speed. A separate worked example shows a filled-in team. Dark wine header, white cards, cyan accents, small info dots for details.">
+<meta name="claude:search" content="A speed-tune calculator for a turn-based arena team: fill in your turn-meter booster and the champions after it from left to right, and each card shows the minimum speed that turn needs so an enemy booster cannot cut into your turn order. It can compare against an enemy aura-reduction effect, correct for hidden speed decimals from set bonuses, warns about tick lines, and charts how the floors move with booster speed. A separate worked example shows a filled-in team. Deep navy header, blue accents with orange as the complementary chart colour, light and dark themes, small info dots for details.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
---bg:light-dark(#ffffff,#121014);--ink:light-dark(#17121a,#f1ecf2);--mut:light-dark(#5d5563,#a99fae);
---panel:light-dark(#f7f3f6,#1c171f);--line:light-dark(#e4dce3,#2f2833);
---wine:light-dark(#4a0f22,#2c0914);--wineInk:#f7e9ee;--wineMut:#d9b3c0;
---acc:light-dark(#0a7f90,#3ccbde);--accBg:light-dark(#e3f6f8,#0f2c31);
---ok:light-dark(#157a44,#55d28f);--okBg:light-dark(#e6f5ec,#10261a);
---warn:light-dark(#a35f00,#f2b441);--warnBg:light-dark(#fff3dc,#2c2210);
---bad:light-dark(#c1121f,#ff6170);--badBg:light-dark(#fde8ea,#33141a);
---s1:light-dark(#9a8fa0,#776c7c);--s2:light-dark(#b0476a,#e0779a)}
+/* Palette: blue (hue ~220) is the main colour. Split-complementary scheme: its opposites on the colour wheel,
+   orange (~30) and amber (~40), are the contrast/warning colours; red-orange (~5) marks danger, green (~150) safe.
+   Neutrals are blue-tinted greys so the whole page leans blue in both themes. */
+--bg:light-dark(#ffffff,#0d1117);--ink:light-dark(#0f1a2b,#e6edf7);--mut:light-dark(#4f5e75,#9aa9c0);
+--panel:light-dark(#f3f6fb,#151c28);--line:light-dark(#d9e1ec,#263044);
+--wine:light-dark(#0f2d63,#0b1d3d);--wineInk:#f2f6fd;--wineMut:#b9cbe8;
+--acc:light-dark(#1d5fd1,#6ea8ff);--accBg:light-dark(#e9f1fe,#112342);
+--ok:light-dark(#137a4b,#4fd18f);--okBg:light-dark(#e5f5ec,#0f2619);
+--warn:light-dark(#a35a00,#f5b544);--warnBg:light-dark(#fff3dc,#2b2210);
+--bad:light-dark(#c4302b,#ff6b5e);--badBg:light-dark(#fdeae8,#331614);
+--s1:light-dark(#8593a8,#66758d);--s2:light-dark(#c2570c,#ff9a4d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
