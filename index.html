@@ -106,6 +106,10 @@ button.i::after{content:"";position:absolute;inset:-11px}
 .chartband{background:var(--panel)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .hint{font-size:14px;color:var(--mut)}
+.foot{border-top:1px solid var(--line);background:var(--panel)}
+.foot .dl{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;background:var(--acc);color:var(--bg);font-weight:600;text-decoration:none;margin-bottom:10px}
+.foot .dl:hover{filter:brightness(1.1)}
+.foot .hint a{color:var(--acc)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{border:0;border-radius:0}
 .seg button[aria-pressed=true]{background:var(--acc);color:var(--bg);font-weight:600}
@@ -224,6 +228,10 @@ th{color:var(--mut);font-weight:600}
   </details>
 </div></section>
 </main>
+<footer class="band foot"><div class="wrap">
+  <a class="dl" href="https://github.com/ThromenBlue/Raid-Arena-Speed-Tuner-Calculator/blob/main/index.html" target="_blank" rel="noopener" id="dlLink">⬇ Download this calculator</a>
+  <p class="hint">One HTML file that works offline: open it in any browser. Free to share under the <a href="https://github.com/ThromenBlue/Raid-Arena-Speed-Tuner-Calculator/blob/main/LICENSE" target="_blank" rel="noopener">MIT license</a> · <a href="https://github.com/ThromenBlue/Raid-Arena-Speed-Tuner-Calculator" target="_blank" rel="noopener">Source on GitHub</a></p>
+</div></footer>
 <div id="tip" role="tooltip" hidden></div>
 
 <script>
@@ -477,6 +485,16 @@ $('turns').addEventListener('click',e=>{
 function swap(next,label){prev=clone(st);st=clone(next);build();render();$('undo').hidden=false;$('undo').textContent='Undo '+label}
 function hideUndo(){if(prev){prev=null;$('undo').hidden=true}}
 $('clear').addEventListener('click',()=>swap(BLANK,'clear'));
+// download: save this page's own file (a clean copy, without the visitor's team); if that can't be fetched, the link opens the file on GitHub
+$('dlLink').addEventListener('click',async e=>{
+  const url=location.href.split(/[?#]/)[0];if(!/^https?:/.test(url))return;
+  e.preventDefault();
+  try{const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw 0;
+    const html=await r.text();if(!/^\s*<!DOCTYPE html>/i.test(html))throw 0;
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='arena-speed-tune.html';
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }catch(_){window.open($('dlLink').href,'_blank','noopener')}
+});
 $('order').addEventListener('click',e=>{
   if(e.target.id!=='sortTeam')return;
   const c0=cases(st)[0].c,ae=c0.ae,next=clone(st),allFull=st.team.slice(0,st.T).every(full),spd=m=>allFull?-actKey(trueSheet(st,m)+m.base*ae,m.base,c0):m.base;
