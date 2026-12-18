@@ -559,10 +559,10 @@ for(const id of ['turns','exrow'])$(id).addEventListener('scroll',()=>{tip.hidde
 
 /* ---------- chart ---------- */
 const svg=$('chart');
-function draw(){
+function draw(padR){
   const B=st.booster;if(!full(B))return;
   const W=svg.clientWidth||600,H=svg.clientHeight||300,red=st.view==='ip'?(st.ip||20):0,ae=(B.aura-red)/100,beff=B.b*(1+relic(B.jl));
-  const pl=58,pr=W<500?78:96,pt=30,pb=52,x0=Math.min(+$('slide').min,B.sheet),x1=Math.max(+$('slide').max,B.sheet);
+  const pl=58,pr=padR||(W<500?80:132),pt=30,pb=52,x0=Math.min(+$('slide').min,B.sheet),x1=Math.max(+$('slide').max,B.sheet);
   const bases=st.team.slice(0,MAX).map(m=>m&&m.base),ext=extraTM(st),bt=buffTicks(st);const pts=[];for(let sh=x0;sh<=x1+1e-9;sh+=0.5){const s=calc(st,red,sh).s;pts.push({sh,N:ticks(s),v:xsP(s,beff,(B.f||1)-1,MAX,null,bases,ext,bt)})}
   const mates=st.team.slice(0,st.T).map((m,i)=>({n:m.name||'Turn '+(i+2),v:full(m)?trueSheet(st,m)+m.base*ae:NaN})).filter(m=>isFinite(m.v));
   const cur=calc(st,red);
@@ -607,7 +607,7 @@ function draw(){
     ends.push({t,y:Y(pts[pts.length-1].v[t])});
   }
   ends.sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<15)ends[i].y=ends[i-1].y+15;
-  for(const e of ends)g+=`<text x="${W-pr+6}" y="${e.y+4}" style="fill:${colFor(e.t)};font-weight:${e.t===st.T-1?700:500}">${W<500?'':'Protect '}to turn ${e.t+2}</text>`;
+  for(const e of ends)g+=`<text class="endlab" x="${W-pr+6}" y="${e.y+4}" style="fill:${colFor(e.t)};font-weight:${e.t===st.T-1?700:500}">${W<500?'':'Protect '}to turn ${e.t+2}</text>`;
   const cx=X(B.sheet),left=cx>W-pr-90;
   g+=`<line x1="${cx}" x2="${cx}" y1="${pt}" y2="${H-pb}" stroke="var(--acc)" stroke-width="1.5"/>`;
   g+=`<text x="${cx+(left?-6:6)}" y="${H-pb-8}" text-anchor="${left?'end':'start'}" style="fill:var(--acc);font-weight:700">Booster now ${B.sheet}</text>`;
@@ -616,9 +616,11 @@ function draw(){
   curAll.forEach((v,t)=>g+=`<circle cx="${cx}" cy="${Y(v)}" r="4.5" fill="${colFor(t)}" stroke="var(--bg)" stroke-width="1.5"/>`);
   for(const l of vl)g+=`<text x="${cx+(left?-9:9)}" y="${l.y+4}" text-anchor="${left?'end':'start'}" style="fill:${colFor(l.t)};font-weight:700;paint-order:stroke;stroke:var(--panel);stroke-width:4px">${f1(l.v)}</text>`;
   svg.innerHTML=g;
+  // make sure the right-hand line labels fit; if not, widen the margin and redraw once
+  if(!padR){let need=0;svg.querySelectorAll('text.endlab').forEach(t=>{try{need=Math.max(need,t.getBBox().width)}catch(_){}});if(need+12>pr)return draw(Math.ceil(need+14))}
   $('read').innerHTML=`Booster sheet <b>${B.sheet}</b> = in-battle ${f1(cur.s)}, moves in ${cur.N} ticks. Your slowest protected champion needs at least this in-battle speed: ${curAll.map((v,i)=>`protecting to turn ${i+2} <b>${f1(v)}</b>`).join(' · ')}. Everyone before them must be faster than them anyway.`;
 }
-const ro=new ResizeObserver(draw);ro.observe(svg);
+const ro=new ResizeObserver(()=>draw());ro.observe(svg);
 
 /* ---------- worked example (fixed, read-only) ---------- */
 function example(){
