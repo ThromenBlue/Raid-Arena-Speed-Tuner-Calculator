@@ -604,14 +604,16 @@ function draw(padR){
     g+=`<text x="${(a+b)/2}" y="${pt-10}" text-anchor="middle">${b-a<150?'':'booster moves in '}${n} ticks</text>`}
   // teammate labels go on whichever side of the "booster now" line has more room
   const cxm=X(B.sheet),roomL=cxm-pl-16,roomR=W-pr-(cxm+58),useL=roomL>=roomR,room=Math.max(roomL,roomR),x0l=useL?pl+6:cxm+58;
-  const placed=[];
+  const placed=[];let mateLabs='';
   mates.slice().sort((a,b)=>b.v-a.v).forEach(m=>{
     const y=Y(m.v);let lab=`${m.n} ${f1(m.v)}`;
     if(lab.length*6.6>room)lab=`${m.n.split(' ')[0]} ${f1(m.v)}`;
     if(lab.length*6.6>room)lab=f1(m.v);
     const near=placed.filter(p=>Math.abs(p.y-y)<15).length,ly=near%2?y+15:y-5;
     placed.push({y:near?y+(near%2?20:-20):y});
-    g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--ink)" stroke-opacity=".55" stroke-dasharray="6 5"/><text x="${x0l}" y="${ly}" style="fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px">${esc(lab)}</text>`});
+    g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--ink)" stroke-opacity=".55" stroke-dasharray="6 5"/>`;
+    // labels are drawn last (below) so the floor lines never cross over them
+    mateLabs+=`<text x="${x0l}" y="${ly}" style="fill:var(--ink);font-weight:600;paint-order:stroke;stroke:var(--panel);stroke-width:6px;stroke-linejoin:round">${esc(lab)}</text>`});
   const ends=[];
   for(let t=0;t<MAX;t++){
     let d='',pN=null;const sel=t===st.T-1;
@@ -628,6 +630,7 @@ function draw(padR){
   for(let i=1;i<vl.length;i++)if(vl[i].y-vl[i-1].y<15)vl[i].y=vl[i-1].y+15;
   curAll.forEach((v,t)=>g+=`<circle cx="${cx}" cy="${Y(v)}" r="4.5" fill="${colFor(t)}" stroke="var(--bg)" stroke-width="1.5"/>`);
   for(const l of vl)g+=`<text x="${cx+(left?-9:9)}" y="${l.y+4}" text-anchor="${left?'end':'start'}" style="fill:${colFor(l.t)};font-weight:700;paint-order:stroke;stroke:var(--panel);stroke-width:4px">${f1(l.v)}</text>`;
+  g+=mateLabs;
   svg.innerHTML=g;
   // make sure the right-hand line labels fit; if not, widen the margin and redraw once
   if(!padR){let need=0;svg.querySelectorAll('text.endlab').forEach(t=>{try{need=Math.max(need,t.getBBox().width)}catch(_){}});if(need+12>pr)return draw(Math.ceil(need+14))}
